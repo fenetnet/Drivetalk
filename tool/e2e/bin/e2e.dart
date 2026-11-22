@@ -1875,7 +1875,7 @@ Future<void> main() async {
   await tripBlockedReports();
 
   check(
-    await eve.rpc('schema_version') == 82,
+    await eve.rpc('schema_version') == 83,
     'the server says its version (41)',
   );
 
