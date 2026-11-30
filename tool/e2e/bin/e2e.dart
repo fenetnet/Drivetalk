@@ -1873,9 +1873,10 @@ Future<void> main() async {
   await quietRenewals();
   await tripQuietMinutes();
   await tripBlockedReports();
+  await tripEndsSooner();
 
   check(
-    await eve.rpc('schema_version') == 83,
+    await eve.rpc('schema_version') == 84,
     'the server says its version (41)',
   );
 
@@ -4827,6 +4828,11 @@ Future<void> tripQuietMinutes() async {
     'trip quiet: "right away" during the quiet minutes → free to talk now',
   );
   await ta.rpc('clear_availability');
+  // A new drive (not one that restarted within 10 minutes, server 84).
+  await dbExec(
+    "update profiles set last_auto_at = now() - interval '1 hour' "
+    "where id = '${uid(ta)}'",
+  );
   await ta.rpc('set_trip_quiet', params: {'p_minutes': 15});
   await ta.rpc('auto_start', params: {'p_token': device});
   final long = await quietLeft();
@@ -4890,4 +4896,52 @@ Future<void> tripBlockedReports() async {
   );
   await bg.dispose();
   await ka.dispose();
+}
+
+/// 84: a short registration (6 minutes), and a drive that starts again
+/// within 10 minutes is the same drive — no quiet minutes again.
+Future<void> tripEndsSooner() async {
+  final ea = await newUser('עדן', 'female');
+  final device = await ea.rpc('create_device_token') as String;
+  Future<double> secondsLeft(String column) async => double.parse(
+    await dbScalar(
+      "select coalesce(extract(epoch from $column - now()), -1) "
+      "from availability where user_id = '${uid(ea)}'",
+    ),
+  );
+  await ea.rpc('auto_start', params: {'p_token': device, 'p_minutes': 6});
+  final lease = await secondsLeft('expires_at');
+  check(
+    lease > 5 * 60 && lease <= 6 * 60,
+    'trip: registered for 6 minutes (renewed by the phone)',
+  );
+  check(
+    await secondsLeft('quiet_until') > 4 * 60,
+    'trip: a new drive starts with its quiet minutes',
+  );
+  // The drive ended (6 minutes standing still), then goes on.
+  await ea.rpc('auto_stop', params: {'p_token': device});
+  await ea.rpc('auto_start', params: {'p_token': device, 'p_minutes': 6});
+  check(
+    await secondsLeft('quiet_until') <= 0,
+    'trip: starting again within 10 minutes — no quiet minutes again',
+  );
+  await ea.rpc('auto_stop', params: {'p_token': device});
+  await dbExec(
+    "update profiles set last_auto_at = now() - interval '11 minutes' "
+    "where id = '${uid(ea)}'",
+  );
+  await ea.rpc('auto_start', params: {'p_token': device, 'p_minutes': 6});
+  check(
+    await secondsLeft('quiet_until') > 4 * 60,
+    'trip: after more than 10 minutes — a new drive, quiet minutes again',
+  );
+  // Older apps ask for 15 minutes: still 15.
+  await ea.rpc('auto_start', params: {'p_token': device, 'p_minutes': 15});
+  check(
+    await secondsLeft('expires_at') > 14 * 60,
+    'trip: an older app\'s 15 minutes stay 15',
+  );
+  await ea.rpc('clear_availability');
+  await ea.dispose();
 }
