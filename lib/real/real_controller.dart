@@ -4601,6 +4601,7 @@ class RealController extends Notifier<RealState> {
       'user: ${short(_backend.userId)}',
       'live: ${s.live.name}',
       'realtime tables: ${_backend.realtimeTables.isEmpty ? '—' : [for (final e in _backend.realtimeTables.entries) '${e.key}=${e.value ? 'ok' : 'FAILED'}'].join(', ')}',
+      if (_backend.liveNote != null) 'live note: ${_backend.liveNote}',
       'friends: ${snap?.friends.length ?? 0}',
       'me available: ${mine == null ? 'no' : '${mine.mode.name}, ${mine.minutesLeftAt(now)} min left'}',
       'friends free now: ${freeFriends(s, now).length}',

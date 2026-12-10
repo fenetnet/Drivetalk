@@ -35,7 +35,7 @@ class DrivingService : Service() {
         private const val FAST_MS = 2 * 60_000L
 
         /** Renew the trip lease well before it runs out. */
-        private const val RENEW_MS = 4 * 60 * 1000L
+        private const val RENEW_MS = 2 * 60 * 1000L
         private const val MAX_MS = 3 * 60 * 60 * 1000L
         /** "In a call" lasts 3 minutes on the server: renew every 2. */
         private const val PHONE_RENEW_MS = 2 * 60 * 1000L
@@ -265,14 +265,15 @@ class DrivingService : Service() {
     private fun renewTrip() {
         val store = DrivingStore(this)
         io.execute {
-            val r = DrivingApi(store).start()
+            val api = DrivingApi(store)
+            val r = api.start()
             // Quiet hours (also when they begin mid-trip): the server didn't
             // mark me free, so don't claim "available while driving".
             if (r == "bad_token" || r == "quiet_hours") {
                 main.post { if (running && !manual) finish(callServer = false, why = "server: $r") }
             } else if (r != "available" && r != "already_available") {
                 // No answer (network) or something else: kept, renewed again.
-                store.log("trip renew: server said ${r ?: "nothing (no network?)"}")
+                store.log("trip renew: ${r?.let { "server said $it" } ?: api.lastError ?: "no answer"}")
             }
         }
     }

@@ -1055,6 +1055,9 @@ class MemoryRealBackend implements RealBackend {
   @override
   String? get slowest => null;
 
+  @override
+  String? get liveNote => null;
+
   /// Tests: a slow network for the snapshot.
   Duration? fetchDelay;
 

@@ -16,16 +16,20 @@ import com.google.android.gms.location.DetectedActivity
  * once a minute — the same permission, no GPS, only while a trip may be on:
  * - "in a vehicle" from Android starts a trip only once a check agrees
  *   (walking instead → it wasn't a trip; nothing after 4 minutes → no trip);
- * - during the trip, walking twice in a row, or standing still for 10
- *   minutes, ends it.
- * The car's Bluetooth needs no check: it starts and ends a trip at once.
+ * - during the trip, walking (one very sure reading, or two), or standing
+ *   still for 6 minutes, ends it.
+ * The car's Bluetooth starts a trip at once and ends it when it
+ * disconnects — or when I walk away while the car is still connected.
  */
 object TripCheck {
     const val ACTION_SAMPLE = "app.drivetalk.driving.SAMPLE"
     private const val INTERVAL_MS = 60_000L
     private const val CONFIRM_WITHIN_MS = 4 * 60_000L
-    private const val PARKED_MS = 10 * 60_000L
+    // Standing still this long ends a trip (was 10; owner, 2026-11-30).
+    private const val PARKED_MS = 6 * 60_000L
     private const val SURE = 70
+    // One reading this sure of walking is enough (two at SURE otherwise).
+    private const val VERY_SURE = 80
 
     private fun pendingIntent(context: Context): PendingIntent {
         val i = Intent(context, DrivingReceiver::class.java).setAction(ACTION_SAMPLE)
@@ -84,8 +88,9 @@ object TripCheck {
         store.walkSamples = 0
         store.stillSince = 0L
         store.tripByBluetooth = byBluetooth
-        // The car's Bluetooth ends the trip by itself: no checks needed.
-        if (byBluetooth) stopSampling(context) else startSampling(context)
+        // Checked also on a car-Bluetooth trip: walking away ends it even
+        // while the car stays connected (owner, 2026-11-30).
+        startSampling(context)
     }
 
     /** The trip is over (or detection turned off): no more checks. */
@@ -129,7 +134,6 @@ object TripCheck {
             store.inVehicle = false
             return stop(context)
         }
-        if (store.tripByBluetooth) return
         when {
             vehicle >= SURE -> {
                 store.walkSamples = 0
@@ -138,13 +142,22 @@ object TripCheck {
             onFoot >= SURE -> {
                 store.stillSince = 0L
                 store.walkSamples = store.walkSamples + 1
-                if (store.walkSamples >= 2) DrivingReceiver.onVehicle(context, false, "walking, checked")
+                if (onFoot >= VERY_SURE || store.walkSamples >= 2) {
+                    DrivingReceiver.onVehicle(
+                        context,
+                        false,
+                        if (store.tripByBluetooth) "walking, car still connected" else "walking, checked",
+                    )
+                }
             }
+            // The car's Bluetooth is still connected: standing in traffic
+            // doesn't end it — only walking away or the car disconnecting.
+            store.tripByBluetooth -> return
             still >= SURE -> {
                 store.walkSamples = 0
                 if (store.stillSince == 0L) store.stillSince = now
                 if (now - store.stillSince >= PARKED_MS) {
-                    DrivingReceiver.onVehicle(context, false, "still 10 min")
+                    DrivingReceiver.onVehicle(context, false, "still 6 min")
                 }
             }
         }

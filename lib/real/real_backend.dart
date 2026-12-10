@@ -42,6 +42,9 @@ abstract class RealBackend {
   /// The slowest request of the last refresh ("askable_friends 820ms").
   String? get slowest => null;
 
+  /// Why instant updates fell back to the old way, if they did (test info).
+  String? get liveNote => null;
+
   /// Fires when something relevant may have changed (realtime events).
   Stream<void> get changes;
   Stream<LiveStatus> get liveStatus;

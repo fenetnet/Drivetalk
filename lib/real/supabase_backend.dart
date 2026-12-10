@@ -1416,6 +1416,10 @@ class SupabaseRealBackend implements RealBackend {
   DateTime? _ringOffUntil;
   var _ringTries = 0;
   Completer<void>? _ringHeard;
+  String? _ringWhy;
+
+  @override
+  String? liveNote;
 
   bool get _ringAllowed {
     final off = _ringOffUntil;
@@ -1471,6 +1475,7 @@ class SupabaseRealBackend implements RealBackend {
             _live.add(LiveStatus.error);
           } else if (!checking) {
             checking = true;
+            _ringWhy = 'join ${status.name}${error == null ? '' : ': $error'}';
             unawaited(_ringFailed());
           }
       }
@@ -1483,13 +1488,19 @@ class SupabaseRealBackend implements RealBackend {
     var ok = false;
     try {
       ok = await _c.rpc('ring_me') == true;
+      if (!ok) _ringWhy = 'ring_me said no';
       if (ok) await heard.future.timeout(const Duration(seconds: 5));
-    } catch (_) {
+    } on TimeoutException {
       ok = false;
+      _ringWhy = 'no ring within 5 s';
+    } catch (e) {
+      ok = false;
+      _ringWhy = 'ring_me: ${e.runtimeType}';
     }
     if (!identical(_channels['ring'], ch)) return;
     if (!ok) return _ringFailed();
     _ringTries = 0;
+    liveNote = null;
     realtimeTables['ring'] = true;
     _live.add(LiveStatus.connected);
     // Catch up on anything missed while (re)connecting.
@@ -1503,6 +1514,10 @@ class SupabaseRealBackend implements RealBackend {
     if (_ringTries >= 2) {
       _ringTries = 0;
       _ringOffUntil = DateTime.now().add(const Duration(minutes: 30));
+      final t = DateTime.now();
+      liveNote =
+          'ring off for 30 min (${_ringWhy ?? '?'}) at '
+          '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
       _subscribeTables();
     } else {
       await _subscribeRing();

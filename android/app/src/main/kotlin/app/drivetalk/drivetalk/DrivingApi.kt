@@ -6,7 +6,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** The background calls (device token only). Never on the main thread. */
-class DrivingApi(private val store: DrivingStore) {
+/**
+ * [quick]: a tap on a notification button — Android allows only a few
+ * seconds, so shorter waits (owner, 2026-12-10: "Broadcast of Intent …
+ * DECLINE" = the app didn't answer in time on a weak network).
+ */
+class DrivingApi(private val store: DrivingStore, private val quick: Boolean = false) {
 
 
     /**
@@ -15,22 +20,37 @@ class DrivingApi(private val store: DrivingStore) {
      */
     data class Offer(val id: String, val name: String, val kind: String = "ask")
 
+    /** Why the last call failed ("no network", "server 500: …"), for the log. */
+    var lastError: String? = null
+        private set
+
     private fun rpc(fn: String, body: JSONObject): String? {
-        if (store.url.isEmpty() || store.key.isEmpty() || store.token.isEmpty()) return null
+        if (store.url.isEmpty() || store.key.isEmpty() || store.token.isEmpty()) {
+            lastError = "not set up"
+            return null
+        }
         return try {
             val c = URL("${store.url}/rest/v1/rpc/$fn").openConnection() as HttpURLConnection
             c.requestMethod = "POST"
-            c.connectTimeout = 10_000
-            c.readTimeout = 10_000
+            c.connectTimeout = if (quick) 4_000 else 10_000
+            c.readTimeout = if (quick) 4_000 else 10_000
             c.doOutput = true
             c.setRequestProperty("apikey", store.key)
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.put("p_token", store.token).toString().toByteArray()) }
             val ok = c.responseCode in 200..299
             val text = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }
+            val code = c.responseCode
             c.disconnect()
-            if (ok) text else null
+            if (ok) {
+                lastError = null
+                text
+            } else {
+                lastError = "server $code: ${text?.replace('\n', ' ')?.take(80) ?: ""}"
+                null
+            }
         } catch (e: Exception) {
+            lastError = "no network (${e.javaClass.simpleName})"
             null
         }
     }
@@ -77,7 +97,9 @@ class DrivingApi(private val store: DrivingStore) {
         /** The push server function as deployed in Supabase (D-119). */
         const val PUSH_FUNCTION = "smooth-responder"
 
-        const val LEASE_MINUTES = 15
+        // Short, renewed every 2 minutes: if the phone stops, friends stop
+        // seeing "on the way" within 6 minutes (owner, 2026-11-30).
+        const val LEASE_MINUTES = 6
     }
 
     fun stop(): String? = rpc("auto_stop", JSONObject())?.trim('"')

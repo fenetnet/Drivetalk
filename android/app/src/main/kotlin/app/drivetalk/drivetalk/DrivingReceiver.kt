@@ -6,7 +6,9 @@ import android.content.Intent
 import com.google.android.gms.location.ActivityTransition
 import com.google.android.gms.location.ActivityTransitionResult
 import com.google.android.gms.location.DetectedActivity
-import java.util.concurrent.Executors
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * - Trip started / ended (from Android's activity recognition: the phone's
@@ -22,7 +24,37 @@ class DrivingReceiver : BroadcastReceiver() {
         const val ACTION_CANCEL_CALL = "app.drivetalk.driving.CANCEL_CALL"
         const val ACTION_ACCEPT = "app.drivetalk.driving.ACCEPT"
         const val EXTRA_NAME = "app.drivetalk.name"
-        private val io = Executors.newSingleThreadExecutor()
+        private val main = Handler(Looper.getMainLooper())
+
+        /**
+         * A tap on a notification button: Android gives it about 10
+         * seconds, so it's reported done within 8 whatever the network,
+         * and the call to the server goes on by itself — each tap on its
+         * own thread, never queued behind another (owner, 2026-12-10).
+         */
+        private fun inBackground(pending: BroadcastReceiver.PendingResult, work: () -> Unit) {
+            val finished = AtomicBoolean(false)
+            val done = { if (finished.compareAndSet(false, true)) pending.finish() }
+            main.postDelayed({ done() }, 8_000)
+            Thread {
+                try {
+                    work()
+                } catch (e: Exception) {
+                    // Nothing more to do: the app shows the state when opened.
+                } finally {
+                    done()
+                }
+            }.start()
+        }
+
+        /** No reception at the moment of the tap: one more try 3 s later. */
+        private fun <T> withRetry(api: DrivingApi, call: () -> T?): T? =
+            call() ?: if (api.lastError?.startsWith("no network") == true) {
+                Thread.sleep(3_000)
+                call()
+            } else {
+                null
+            }
 
 
         /** Shared by real detections and the developer "simulate" buttons. */
@@ -79,46 +111,34 @@ class DrivingReceiver : BroadcastReceiver() {
             ACTION_CANCEL_CALL -> {
                 val offer = intent.getStringExtra(MainActivity.EXTRA_OFFER) ?: return
                 DrivingNotifications.cancelOffer(context, offer)
-                val pending = goAsync()
                 val store = DrivingStore(context)
-                io.execute {
-                    try {
-                        DrivingApi(store).cancelCall(offer)
-                    } finally {
-                        pending.finish()
-                    }
+                inBackground(goAsync()) {
+                    val api = DrivingApi(store, quick = true)
+                    withRetry(api) { if (api.cancelCall(offer)) true else null }
                 }
             }
             ACTION_ACCEPT -> {
                 val offer = intent.getStringExtra(MainActivity.EXTRA_OFFER) ?: return
                 val name = intent.getStringExtra(EXTRA_NAME) ?: ""
                 DrivingNotifications.cancelOffer(context, offer)
-                val pending = goAsync()
                 val store = DrivingStore(context)
-                io.execute {
-                    try {
-                        val r = DrivingApi(store).answer(offer)
-                        // Agreed now: told once here (the service won't repeat
-                        // "X is calling you"). Still waiting for the other
-                        // side: the service tells when they say yes.
-                        if (r?.status == "accepted") store.markShown("call:$offer")
-                        DrivingNotifications.showAnswered(context, offer, name, r?.status, r?.iCall ?: false)
-                    } finally {
-                        pending.finish()
-                    }
+                inBackground(goAsync()) {
+                    val api = DrivingApi(store, quick = true)
+                    val r = withRetry(api) { api.answer(offer) }
+                    // Agreed now: told once here (the service won't repeat
+                    // "X is calling you"). Still waiting for the other
+                    // side: the service tells when they say yes.
+                    if (r?.status == "accepted") store.markShown("call:$offer")
+                    DrivingNotifications.showAnswered(context, offer, name, r?.status, r?.iCall ?: false)
                 }
             }
             ACTION_DECLINE -> {
                 val offer = intent.getStringExtra(MainActivity.EXTRA_OFFER) ?: return
                 DrivingNotifications.cancelOffer(context, offer)
-                val pending = goAsync()
                 val store = DrivingStore(context)
-                io.execute {
-                    try {
-                        DrivingApi(store).decline(offer)
-                    } finally {
-                        pending.finish()
-                    }
+                inBackground(goAsync()) {
+                    val api = DrivingApi(store, quick = true)
+                    withRetry(api) { api.decline(offer) }
                 }
             }
         }
