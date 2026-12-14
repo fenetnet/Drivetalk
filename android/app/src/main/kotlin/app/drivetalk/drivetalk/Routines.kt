@@ -181,11 +181,11 @@ class RoutineReceiver : BroadcastReceiver() {
         if (ok) {
             store.availableUntil = now + minutes * 60_000L
             store.endWithTrip = false
-            // Refused by Android: it already undid "free" and
-            // said so — no "you're free now" notice then.
-            if (DrivingService.startManual(app)) {
-                notify(app, store)
-            }
+            // No separate "your availability turned on" notice (owner,
+            // 2026-12-14): the ongoing availability notification, with
+            // Stop, already says so — and goes away when it ends.
+            DrivingService.startManual(app)
+            app.getSystemService(NotificationManager::class.java).cancel(ID_NOTE)
             DrivingEvents.send("quick")
         }
     }
@@ -210,17 +210,6 @@ class RoutineReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
-
-    private fun notify(context: Context, store: DrivingStore) {
-        DrivingNotifications.ensureChannels(context)
-        val n = builder(context).setSmallIcon(R.drawable.ic_stat_drivetalk)
-            .setContentTitle(store.text("routineTitle", "DriveBond"))
-            .setContentText(store.text("routineBody", ""))
-            .setAutoCancel(true)
-            .setContentIntent(openApp(context))
-            .build()
-        context.getSystemService(NotificationManager::class.java).notify(ID_NOTE, n)
-    }
 
     /** "Your usual time — do you have time now?" with "Yes" (one tap). */
     private fun ask(context: Context, store: DrivingStore, r: Routines.Routine) {
