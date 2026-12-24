@@ -250,7 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportSend => 'Send report';
 
   @override
-  String get settingsDriving => 'Driving';
+  String get settingsDriving => 'My drive';
 
   @override
   String get enable => 'Turn on';
@@ -523,16 +523,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Didn\'t work out this time. We\'ll look for another chance.';
 
   @override
-  String get routinesExplain =>
-      'Regular times when availability turns on by itself, e.g. the drive to work.';
-
-  @override
   String get realBlockedBody =>
       'People you blocked won\'t be suggested to you, and they won\'t see when you have time.';
 
   @override
   String get settingsPrivacyBody =>
-      'What\'s stored and what isn\'t. You can also delete from the server what was synced from your contacts.';
+      'Also delete what was synced from your contacts';
 
   @override
   String get realNoAnswer =>
@@ -1318,7 +1314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get realCarBody =>
-      'When the phone connects to the car\'s Bluetooth, it\'s a sign the trip started. Helps detect a trip faster.';
+      'When the phone connects to your car\'s Bluetooth, you become available by itself. When it disconnects, that ends right away, even if you turned it on yourself.';
 
   @override
   String get realCarPick => 'Choose cars';
@@ -1893,16 +1889,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'During a call, friends won\'t see that you\'re available.';
 
   @override
+  String get settingsVoiceAlerts => 'Voice and alerts';
+
+  @override
+  String get autoYesFrom => 'From how many stars?';
+
+  @override
+  String get realCarNone => 'No car chosen yet';
+
+  @override
+  String get realCarOffNote =>
+      'Bluetooth disconnects? You stop being available right away';
+
+  @override
   String get settingsQuietHours => 'Quiet hours';
-
-  @override
-  String get settingsQuietOff =>
-      'No quiet hours. On an automatically detected trip, you can get suggestions at any hour.';
-
-  @override
-  String settingsQuietOn(String from, String to) {
-    return 'Between $from and $to, on an automatically detected trip we won\'t mark you free.';
-  }
 
   @override
   String get quietPickFrom => 'From what time?';
@@ -2300,7 +2300,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTripNotifyBody =>
-      'To friends who turned on ⚡ automatic yes for you. At most once a day.';
+      'To friends who turned on ⚡ for you, at most once a day.';
 
   @override
   String get pushTestButton => 'Send me a test notification';
@@ -2396,11 +2396,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quietDayLetters => 'S,M,T,W,T,F,S';
-
-  @override
-  String settingsQuietOnDays(String days, String from, String to) {
-    return 'On $days, between $from and $to, on an automatically detected trip we won\'t mark you free.';
-  }
 
   @override
   String get aboutTitle => 'About DriveBond';
@@ -2559,11 +2554,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quietDelete => 'Delete';
-
-  @override
-  String quietMany(String count, String lines) {
-    return '$count schedules: $lines';
-  }
 
   @override
   String waitingSent(String name) {
@@ -2795,8 +2785,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get googleSettingsTitle => 'Google account';
 
   @override
-  String get googleSettingsOff =>
-      'Not connected. Recommended, so your account comes back on a new phone';
+  String get googleSettingsOff => 'Not connected. Recommended, for a new phone';
 
   @override
   String get googleTakenTitle =>
@@ -2818,10 +2807,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoYesBody =>
-      'Friends with enough stars connect to you right away, whenever you have time. You\'re not asked: your phone just rings. From how many stars:';
-
-  @override
-  String get autoYesFrom => 'From whom';
+      'Friends with enough stars connect to you right away, whenever you have time. You\'re not asked: your phone just rings. Turn it on and off on the Home screen.';
 
   @override
   String get autoYesStars3 => '3 stars and up';
@@ -3222,11 +3208,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsShareUsualHint =>
-      'Only the regular times you set in \"My routine\" (e.g. Sun–Thu 07:30), and only to friends. You can turn it off any time.';
+      'Only the times in \"My routine\", and only to friends.';
 
   @override
   String get settingsShareUsualNoRoutine =>
-      'First set regular times in \"My routine\". Only they are shared, and only with friends.';
+      'First set times in \"My routine\".';
 
   @override
   String get usualTitle => 'When friends are usually free';

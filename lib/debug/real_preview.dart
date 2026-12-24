@@ -207,7 +207,9 @@ Future<void> main() async {
       // Calls allowed, as on a set-up phone (no warning line in pictures).
       phoneDialerProvider.overrideWithValue(_ReadyDialer()),
       drivingDetectorProvider.overrideWithValue(
-        FakeDrivingDetector()..enabled = true,
+        FakeDrivingDetector()
+          ..enabled = true
+          ..cars = const [('AA:BB', 'Toyota')],
       ),
       contactsReaderProvider.overrideWithValue(contacts),
       // The Google button as on a phone.

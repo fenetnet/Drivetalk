@@ -44,21 +44,8 @@ String _rangeLine(AppLocalizations l, QuietRange r) =>
 String quietSummary(BuildContext context, MyStatus? st) {
   final l = AppLocalizations.of(context);
   final ranges = st?.quietRanges ?? const <QuietRange>[];
-  if (ranges.isEmpty) return l.settingsQuietOff;
-  if (ranges.length == 1) {
-    final r = ranges.single;
-    return r.everyDay
-        ? l.settingsQuietOn(_hhmm(r.from), _hhmm(r.to))
-        : l.settingsQuietOnDays(
-            quietDaysLabel(l, r.days),
-            _hhmm(r.from),
-            _hhmm(r.to),
-          );
-  }
-  return l.quietMany(
-    '${ranges.length}',
-    [for (final r in ranges) _rangeLine(l, r)].join(' · '),
-  );
+  if (ranges.isEmpty) return l.quietNone;
+  return [for (final r in ranges) _rangeLine(l, r)].join('\n');
 }
 
 /// Quiet hours: several schedules (D-124), e.g. Sunday–Thursday nights and

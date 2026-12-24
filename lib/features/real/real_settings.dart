@@ -56,7 +56,10 @@ class RealSettingsScreen extends ConsumerWidget {
                 subtitle: Text(
                   s.myPhone ?? l.realNotShared,
                   textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.end,
+                  // Under the name, in Hebrew and in English.
+                  textAlign: Directionality.of(context) == TextDirection.rtl
+                      ? TextAlign.right
+                      : TextAlign.left,
                 ),
                 trailing: const Icon(Icons.edit_rounded),
                 onTap: me == null || s.busy
@@ -91,38 +94,30 @@ class RealSettingsScreen extends ConsumerWidget {
                 ),
             ],
           ),
+          // Short rows: the name and what's chosen now. What it means is
+          // explained where it's changed (owner, 2026-12-24).
           SettingsGroup(
             title: l.settingsDriving,
             children: [
-              // The switches themselves live on Home (owner): here only
-              // "from how many stars" for ⚡ auto-yes.
-              ListTile(
-                leading: const Icon(Icons.bolt_rounded, color: instantGold),
-                title: Text(l.autoYesTitle),
-                subtitle: Text(l.autoYesBody),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(value: 3, label: Text(l.autoYesStars3)),
-                    ButtonSegment(value: 4, label: Text(l.autoYesStars4)),
-                    ButtonSegment(value: 5, label: Text(l.autoYesStars5)),
-                  ],
-                  selected: {(s.snapshot?.autoYesMin ?? 3).clamp(3, 5)},
-                  showSelectedIcon: false,
-                  onSelectionChanged: s.busy || s.snapshot == null
-                      ? null
-                      : (v) => c.setAutoYes(min: v.first),
+              if (s.driving.supported && s.driving.enabled)
+                ListTile(
+                  leading: const Icon(Icons.bluetooth_rounded),
+                  title: Text(l.realCarTitle),
+                  subtitle: Text(
+                    s.driving.carName.isEmpty
+                        ? l.realCarNone
+                        : '${s.driving.carName}\n${l.realCarOffNote}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickCar(context, ref),
                 ),
-              ),
               // Free to talk how long after a drive starts (owner,
               // 2026-11-11): right away up to a quarter of an hour.
               ListTile(
                 leading: const Icon(Icons.timer_outlined),
                 title: Text(l.tripQuietTitle),
                 subtitle: Text(
-                  '${l.tripQuietBody}\n${tripQuietLabel(l, s.snapshot?.tripQuietMinutes ?? 5)}',
+                  tripQuietLabel(l, s.snapshot?.tripQuietMinutes ?? 5),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 enabled: !s.busy && s.snapshot != null,
@@ -137,9 +132,7 @@ class RealSettingsScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.schedule_rounded),
                 title: Text(l.routinesTitle),
-                subtitle: Text(
-                  '${l.routinesExplain}\n${l.routinesCount(s.routines.length)}',
-                ),
+                subtitle: Text(l.routinesCount(s.routines.length)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -147,42 +140,21 @@ class RealSettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (s.driving.supported && s.driving.enabled)
-                ListTile(
-                  leading: const Icon(Icons.bluetooth_rounded),
-                  title: Text(l.realCarTitle),
-                  subtitle: Text(
-                    s.driving.carName.isEmpty
-                        ? l.realCarBody
-                        : s.driving.carName,
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _pickCar(context, ref),
-                ),
-              // "Friends see when I'm usually on the road" (item 4).
-              SwitchListTile(
-                secondary: const Icon(Icons.schedule_rounded),
-                title: Text(l.settingsShareUsual),
-                subtitle: Text(
-                  s.routines.isEmpty
-                      ? l.settingsShareUsualNoRoutine
-                      : l.settingsShareUsualHint,
-                ),
-                value: c.shareUsualTimes,
-                onChanged: c.setShareUsualTimes,
-              ),
-              // Hebrew / English / like the phone (1.2.3).
+              // The switches themselves live on Home (owner): here only
+              // "from how many stars" for ⚡ auto-yes.
               ListTile(
-                leading: const Icon(Icons.translate_rounded),
-                title: Text(l.settingsLanguage),
-                subtitle: Text(switch (s.prefs.language) {
-                  'he' => l.languageHe,
-                  'en' => l.languageEn,
-                  _ => l.languagePhone,
-                }),
+                leading: const Icon(Icons.bolt_rounded, color: instantGold),
+                title: Text(l.autoYesTitle),
+                subtitle: Text(_autoYesStars(l, s.snapshot?.autoYesMin ?? 3)),
                 trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _pickLanguage(context, ref),
+                enabled: !s.busy && s.snapshot != null,
+                onTap: () => _pickAutoYesStars(context, ref),
               ),
+            ],
+          ),
+          SettingsGroup(
+            title: l.settingsVoiceAlerts,
+            children: [
               SwitchListTile(
                 secondary: const Icon(Icons.record_voice_over_rounded),
                 title: Text(l.settingsVoiceReadout),
@@ -232,6 +204,18 @@ class RealSettingsScreen extends ConsumerWidget {
                         ),
                       ),
               ),
+              // "Friends see when I'm usually on the road" (item 4).
+              SwitchListTile(
+                secondary: const Icon(Icons.event_repeat_rounded),
+                title: Text(l.settingsShareUsual),
+                subtitle: Text(
+                  s.routines.isEmpty
+                      ? l.settingsShareUsualNoRoutine
+                      : l.settingsShareUsualHint,
+                ),
+                value: c.shareUsualTimes,
+                onChanged: c.setShareUsualTimes,
+              ),
               SwitchListTile(
                 secondary: const Icon(Icons.person_off_rounded),
                 title: Text(l.settingsAnonymous),
@@ -251,7 +235,6 @@ class RealSettingsScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.block_rounded),
                 title: Text(l.realBlockedTitle),
-                subtitle: Text(l.realBlockedBody),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => showModalBottomSheet<void>(
                   context: context,
@@ -270,21 +253,23 @@ class RealSettingsScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _privacySheet(context, ref),
               ),
-              // The accessibility statement (IS 5568, 1.2.5).
-              ListTile(
-                leading: const Icon(Icons.accessibility_new_rounded),
-                title: Text(l.settingsAccessibility),
-                trailing: const Icon(Icons.open_in_new_rounded),
-                onTap: () => launchUrl(
-                  Uri.parse(BackendConfig.accessibilityUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-              ),
             ],
           ),
           SettingsGroup(
             title: l.settingsGeneral,
             children: [
+              // Hebrew / English / like the phone (1.2.3).
+              ListTile(
+                leading: const Icon(Icons.translate_rounded),
+                title: Text(l.settingsLanguage),
+                subtitle: Text(switch (s.prefs.language) {
+                  'he' => l.languageHe,
+                  'en' => l.languageEn,
+                  _ => l.languagePhone,
+                }),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _pickLanguage(context, ref),
+              ),
               ListTile(
                 leading: const Icon(Icons.system_update_rounded),
                 title: Text(l.updateCheck),
@@ -317,6 +302,16 @@ class RealSettingsScreen extends ConsumerWidget {
                 title: Text(l.feedbackOrProblem),
                 subtitle: Text(l.feedbackOrProblemBody),
                 onTap: () => openFeedbackDialog(context, ref, problem: true),
+              ),
+              // The accessibility statement (IS 5568, 1.2.5).
+              ListTile(
+                leading: const Icon(Icons.accessibility_new_rounded),
+                title: Text(l.settingsAccessibility),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: () => launchUrl(
+                  Uri.parse(BackendConfig.accessibilityUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
               ),
             ],
           ),
@@ -469,6 +464,58 @@ class RealSettingsScreen extends ConsumerWidget {
     );
   }
 
+  static String _autoYesStars(AppLocalizations l, int min) => switch (min) {
+    >= 5 => l.autoYesStars5,
+    4 => l.autoYesStars4,
+    _ => l.autoYesStars3,
+  };
+
+  /// ⚡ auto-yes: what it does, and from how many stars.
+  Future<void> _pickAutoYesStars(BuildContext context, WidgetRef ref) async {
+    final l = context.l10n;
+    final now = (ref.read(realProvider).snapshot?.autoYesMin ?? 3).clamp(3, 5);
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (d) => AlertDialog(
+        icon: const Icon(Icons.bolt_rounded, color: instantGold, size: 32),
+        title: Text(l.autoYesTitle),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.autoYesBody),
+            const SizedBox(height: 16),
+            Text(
+              l.autoYesFrom,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            RadioGroup<int>(
+              groupValue: now,
+              onChanged: (v) => Navigator.pop(d, v),
+              child: Column(
+                children: [
+                  for (final v in const [3, 4, 5])
+                    RadioListTile<int>(
+                      contentPadding: EdgeInsets.zero,
+                      value: v,
+                      title: Text(_autoYesStars(l, v)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(l.cancel)),
+        ],
+      ),
+    );
+    if (picked != null && picked != now) {
+      await ref.read(realProvider.notifier).setAutoYes(min: picked);
+    }
+  }
+
   /// Tick the cars (several are fine: some people have two).
   Future<void> _pickCar(BuildContext context, WidgetRef ref) async {
     final l = context.l10n;
@@ -490,6 +537,8 @@ class RealSettingsScreen extends ConsumerWidget {
                 l.realCarPick,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              const SizedBox(height: 4),
+              Text(l.realCarBody),
               const SizedBox(height: 4),
               Text(l.realCarPickHint),
               const SizedBox(height: 8),
@@ -780,6 +829,8 @@ class _BlockedSheetState extends ConsumerState<_BlockedSheet> {
               l.realBlockedTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            const SizedBox(height: 4),
+            Text(l.realBlockedBody),
             const SizedBox(height: 8),
             if (people == null)
               const Center(child: CircularProgressIndicator())

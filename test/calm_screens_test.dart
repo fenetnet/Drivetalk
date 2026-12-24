@@ -369,6 +369,80 @@ void main() {
     await _close(t);
   });
 
+  testWidgets('settings: every setting is still there, one short line each '
+      '(owner, 2026-12-24)', (t) async {
+    final driving = FakeDrivingDetector();
+    final (me, _) = await twoFriends(t, driving: driving);
+    await t.runAsync(() async {
+      final c = me.read(realProvider.notifier);
+      await c.enableAutoDriving();
+      await c.setCars([('AA:BB', 'טויוטה')]);
+    });
+    await _show(t, me, const RealSettingsScreen());
+    for (final title in [
+      'החשבון שלי',
+      // My drive.
+      'הנסיעה שלי',
+      'הרכבים שלי (בלוטות׳)',
+      'טויוטה\nהבלוטות׳ מתנתק? הזמינות נכבית מיד',
+      'פנוי לשיחה בנסיעה',
+      'אחרי 5 דק׳',
+      'השגרה שלי',
+      'כן אוטומטי',
+      '3 כוכבים ומעלה',
+      // Voice and alerts.
+      'קול והתראות',
+      'הקראה בקול בנסיעה',
+      'להודיע כשאני יוצא לדרך',
+      'שעות שקטות',
+      // Privacy.
+      'פרטיות',
+      'מי רואה שיש לי זמן',
+      'החברים יראו מתי אני בדרך כלל בדרך',
+      'להופיע בלי שם כשיש לי זמן',
+      'להסתיר כשאני בשיחה',
+      'חסומים',
+      'מה נשמר עליי',
+      // General.
+      'כללי',
+      'שפה · Language',
+      'בדיקת עדכון',
+      'משוב או בעיה',
+      'הצהרת נגישות',
+      'למחוק את החשבון והמידע שלי',
+    ]) {
+      await t.scrollUntilVisible(find.text(title), 120);
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(t.takeException(), isNull);
+    await _close(t);
+  });
+
+  testWidgets('settings: ⚡ from how many stars, explained where it is chosen', (
+    t,
+  ) async {
+    final (me, _) = await twoFriends(t);
+    await _show(t, me, const RealSettingsScreen());
+    await t.scrollUntilVisible(find.text('כן אוטומטי'), 120);
+    await t.ensureVisible(find.text('כן אוטומטי'));
+    await t.pump();
+    await t.tap(find.text('כן אוטומטי'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('הטלפון פשוט מצלצל'), findsOneWidget);
+    expect(find.text('מכמה כוכבים?'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.ensureVisible(find.text('רק 5'));
+    await t.pump();
+    await t.tap(find.text('רק 5'));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(me.read(realProvider).snapshot!.autoYesMin, 5);
+    expect(find.text('רק 5'), findsOneWidget, reason: 'shown in the row');
+    await _close(t);
+  });
+
   testWidgets('about DriveBond: what is special, every permission and why', (
     t,
   ) async {
@@ -457,7 +531,7 @@ void main() {
       await c.phonePermissions(); // the phone's driving support, loaded
     });
     await _show(t, me, const RealSettingsScreen());
-    final line = find.textContaining('בימים ו, ש, בין השעה 22:00 לשעה 07:00');
+    final line = find.text('ו, ש: 22:00–07:00');
     await t.scrollUntilVisible(line, 200);
     expect(line, findsOneWidget);
     expect(t.takeException(), isNull);

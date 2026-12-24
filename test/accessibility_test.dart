@@ -75,7 +75,7 @@ void main() {
   for (final (tab, name, marker) in [
     (0, 'Home', 'נתנאל'),
     (1, 'My people', 'הוספת חבר'),
-    (2, 'Settings', 'שפה · Language'),
+    (2, 'Settings', 'החשבון שלי'),
   ]) {
     testWidgets('$name: every button has a name; targets big enough', (
       t,

@@ -137,7 +137,7 @@
   "reportOther": "אחר",
   "reportAlsoBlock": "גם לחסום",
   "reportSend": "שליחת דיווח",
-  "settingsDriving": "נסיעה",
+  "settingsDriving": "הנסיעה שלי",
   "enable": "להפעיל",
   "settingsPrivacy": "פרטיות",
   "unblock": "לבטל חסימה",
@@ -273,9 +273,8 @@
   },
   "realStopWaiting": "לא לחכות",
   "realDidNotWorkOut": "לא הסתדר הפעם. נחפש הזדמנות אחרת.",
-  "routinesExplain": "זמנים קבועים שבהם הזמינות נדלקת לבד, למשל הנסיעה לעבודה.",
   "realBlockedBody": "אנשים שחסמת לא יוצעו לך, והם לא יראו מתי יש לך זמן.",
-  "settingsPrivacyBody": "מה נשמר ומה לא. אפשר גם למחוק מהשרת את מה שסונכרן מאנשי הקשר.",
+  "settingsPrivacyBody": "גם מחיקה של מה שסונכרן מאנשי הקשר",
   "realNoAnswer": "אין תשובה כרגע. נציע שוב בהזדמנות אחרת.",
   "realVoiceDidNotWorkOut": "לא הסתדר הפעם.",
   "realVoiceTheyCall": "{gender, select, female{{name} מתקשרת אליך.} male{{name} מתקשר אליך.} other{שיחה מ{name} מגיעה.}}",
@@ -705,7 +704,7 @@
   "realQuickOff": "יש לי זמן",
   "realQuickOn": "יש לי זמן · לעצירה",
   "realCarTitle": "הרכבים שלי (בלוטות׳)",
-  "realCarBody": "כשהטלפון מתחבר לבלוטות׳ של הרכב, זה סימן שהנסיעה התחילה. עוזר לזהות נסיעה מהר יותר.",
+  "realCarBody": "כשהטלפון מתחבר לבלוטות׳ של הרכב, הזמינות נדלקת לבד. כשהוא מתנתק, היא נכבית מיד, גם אם הדלקת אותה בעצמך.",
   "realCarPick": "בחירת הרכבים",
   "realCarNoDevices": "לא נמצאו מכשירי בלוטות׳ מחוברים. חברו את הטלפון לרכב פעם אחת ונסו שוב.",
   "realWeekTitle": "השבוע שלך",
@@ -1054,19 +1053,11 @@
   "settingsAnonymousHint": "החברים רואים רק כמה פנויים, לא מי.",
   "settingsHideInCall": "להסתיר כשאני בשיחה",
   "settingsHideInCallHint": "בזמן שיחה החברים לא יראו שאתה זמין.",
+  "settingsVoiceAlerts": "קול והתראות",
+  "autoYesFrom": "מכמה כוכבים?",
+  "realCarNone": "עוד לא נבחר רכב",
+  "realCarOffNote": "הבלוטות׳ מתנתק? הזמינות נכבית מיד",
   "settingsQuietHours": "שעות שקטות",
-  "settingsQuietOff": "בלי שעות שקטות. בנסיעה שמזוהה לבד, אפשר לקבל הצעות בכל שעה.",
-  "settingsQuietOn": "בין השעה {from} לשעה {to}, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.",
-  "@settingsQuietOn": {
-    "placeholders": {
-      "from": {
-        "type": "String"
-      },
-      "to": {
-        "type": "String"
-      }
-    }
-  },
   "quietPickFrom": "מאיזו שעה?",
   "quietPickTo": "עד איזו שעה?",
   "quietClear": "לבטל שעות שקטות",
@@ -1515,7 +1506,7 @@
   "@tripNotifTalk": {},
   "settingsTripNotify": "להודיע כשאני יוצא לדרך",
   "@settingsTripNotify": {},
-  "settingsTripNotifyBody": "לחברים שהפעילו בשבילך ⚡ כן אוטומטי. פעם ביום לכל היותר.",
+  "settingsTripNotifyBody": "לחברים שהפעילו בשבילך ⚡, פעם ביום לכל היותר.",
   "@settingsTripNotifyBody": {},
   "pushTestButton": "שליחת התראת בדיקה אליי",
   "@pushTestButton": {},
@@ -1597,20 +1588,6 @@
   "quietDayLetters": "א,ב,ג,ד,ה,ו,ש",
   "@quietDayLetters": {
     "description": "Short day names Sunday..Saturday, comma separated"
-  },
-  "settingsQuietOnDays": "בימים {days}, בין השעה {from} לשעה {to}, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.",
-  "@settingsQuietOnDays": {
-    "placeholders": {
-      "days": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      },
-      "to": {
-        "type": "String"
-      }
-    }
   },
   "aboutTitle": "על DriveBond",
   "@aboutTitle": {},
@@ -1716,17 +1693,6 @@
   "@quietNone": {},
   "quietDelete": "למחוק",
   "@quietDelete": {},
-  "quietMany": "{count} לוחות זמנים: {lines}",
-  "@quietMany": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      },
-      "lines": {
-        "type": "String"
-      }
-    }
-  },
   "waitingSent": "✓ נשלח ל{name}",
   "@waitingSent": {
     "placeholders": {
@@ -1866,14 +1832,13 @@
   "googleCardBody": "ככה החברים שלך יחזרו אליך גם בטלפון חדש או אחרי התקנה מחדש.",
   "googleCardAction": "חיבור ל-Google",
   "googleSettingsTitle": "חשבון Google",
-  "googleSettingsOff": "לא מחובר. כדאי, כדי שהחשבון יחזור בטלפון חדש",
+  "googleSettingsOff": "לא מחובר. כדאי, לטלפון חדש",
   "googleTakenTitle": "לחשבון Google הזה כבר יש חשבון DriveBond",
   "googleTakenBody": "כנראה מטלפון אחר. אפשר לעבור אליו, והחברים שלו יופיעו כאן. החשבון שפתוח עכשיו בטלפון הזה ינותק ממנו.",
   "googleSwitch": "לעבור לחשבון הזה",
   "realErrorGoogle": "לא הצלחנו להתחבר עם Google. אפשר לנסות שוב.",
   "autoYesTitle": "כן אוטומטי",
-  "autoYesBody": "חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מכמה כוכבים:",
-  "autoYesFrom": "ממי",
+  "autoYesBody": "חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מדליקים ומכבים במסך הבית.",
   "autoYesStars3": "3 כוכבים ומעלה",
   "autoYesStars4": "4 ומעלה",
   "autoYesStars5": "רק 5",
@@ -2091,8 +2056,8 @@
   "firstRunFewHint": "ככל שיש יותר חברים, יוצאות יותר שיחות. עם 10 חברים פעילים כמעט תמיד יש מישהו פנוי לדבר.",
   "firstRunInviteMore": "להזמין עוד חברים",
   "settingsShareUsual": "החברים יראו מתי אני בדרך כלל בדרך",
-  "settingsShareUsualHint": "רק הזמנים הקבועים שהגדרת ב\"השגרה שלי\" (למשל א׳–ה׳ 07:30), ורק לחברים. אפשר לכבות בכל רגע.",
-  "settingsShareUsualNoRoutine": "קודם מגדירים זמנים קבועים ב\"השגרה שלי\". רק הם ישותפו, ורק עם החברים.",
+  "settingsShareUsualHint": "רק הזמנים מ\"השגרה שלי\", ורק לחברים.",
+  "settingsShareUsualNoRoutine": "קודם מגדירים זמנים ב\"השגרה שלי\".",
   "usualTitle": "מתי החברים בדרך כלל פנויים",
   "usualToday": "היום {time}",
   "usualTomorrow": "מחר {time}",

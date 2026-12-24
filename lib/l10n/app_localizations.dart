@@ -485,7 +485,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDriving.
   ///
   /// In he, this message translates to:
-  /// **'נסיעה'**
+  /// **'הנסיעה שלי'**
   String get settingsDriving;
 
   /// No description provided for @enable.
@@ -932,12 +932,6 @@ abstract class AppLocalizations {
   /// **'לא הסתדר הפעם. נחפש הזדמנות אחרת.'**
   String get realDidNotWorkOut;
 
-  /// No description provided for @routinesExplain.
-  ///
-  /// In he, this message translates to:
-  /// **'זמנים קבועים שבהם הזמינות נדלקת לבד, למשל הנסיעה לעבודה.'**
-  String get routinesExplain;
-
   /// No description provided for @realBlockedBody.
   ///
   /// In he, this message translates to:
@@ -947,7 +941,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPrivacyBody.
   ///
   /// In he, this message translates to:
-  /// **'מה נשמר ומה לא. אפשר גם למחוק מהשרת את מה שסונכרן מאנשי הקשר.'**
+  /// **'גם מחיקה של מה שסונכרן מאנשי הקשר'**
   String get settingsPrivacyBody;
 
   /// No description provided for @realNoAnswer.
@@ -2207,7 +2201,7 @@ abstract class AppLocalizations {
   /// No description provided for @realCarBody.
   ///
   /// In he, this message translates to:
-  /// **'כשהטלפון מתחבר לבלוטות׳ של הרכב, זה סימן שהנסיעה התחילה. עוזר לזהות נסיעה מהר יותר.'**
+  /// **'כשהטלפון מתחבר לבלוטות׳ של הרכב, הזמינות נדלקת לבד. כשהוא מתנתק, היא נכבית מיד, גם אם הדלקת אותה בעצמך.'**
   String get realCarBody;
 
   /// No description provided for @realCarPick.
@@ -3128,23 +3122,35 @@ abstract class AppLocalizations {
   /// **'בזמן שיחה החברים לא יראו שאתה זמין.'**
   String get settingsHideInCallHint;
 
+  /// No description provided for @settingsVoiceAlerts.
+  ///
+  /// In he, this message translates to:
+  /// **'קול והתראות'**
+  String get settingsVoiceAlerts;
+
+  /// No description provided for @autoYesFrom.
+  ///
+  /// In he, this message translates to:
+  /// **'מכמה כוכבים?'**
+  String get autoYesFrom;
+
+  /// No description provided for @realCarNone.
+  ///
+  /// In he, this message translates to:
+  /// **'עוד לא נבחר רכב'**
+  String get realCarNone;
+
+  /// No description provided for @realCarOffNote.
+  ///
+  /// In he, this message translates to:
+  /// **'הבלוטות׳ מתנתק? הזמינות נכבית מיד'**
+  String get realCarOffNote;
+
   /// No description provided for @settingsQuietHours.
   ///
   /// In he, this message translates to:
   /// **'שעות שקטות'**
   String get settingsQuietHours;
-
-  /// No description provided for @settingsQuietOff.
-  ///
-  /// In he, this message translates to:
-  /// **'בלי שעות שקטות. בנסיעה שמזוהה לבד, אפשר לקבל הצעות בכל שעה.'**
-  String get settingsQuietOff;
-
-  /// No description provided for @settingsQuietOn.
-  ///
-  /// In he, this message translates to:
-  /// **'בין השעה {from} לשעה {to}, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.'**
-  String settingsQuietOn(String from, String to);
 
   /// No description provided for @quietPickFrom.
   ///
@@ -3767,7 +3773,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTripNotifyBody.
   ///
   /// In he, this message translates to:
-  /// **'לחברים שהפעילו בשבילך ⚡ כן אוטומטי. פעם ביום לכל היותר.'**
+  /// **'לחברים שהפעילו בשבילך ⚡, פעם ביום לכל היותר.'**
   String get settingsTripNotifyBody;
 
   /// No description provided for @pushTestButton.
@@ -3913,12 +3919,6 @@ abstract class AppLocalizations {
   /// In he, this message translates to:
   /// **'א,ב,ג,ד,ה,ו,ש'**
   String get quietDayLetters;
-
-  /// No description provided for @settingsQuietOnDays.
-  ///
-  /// In he, this message translates to:
-  /// **'בימים {days}, בין השעה {from} לשעה {to}, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.'**
-  String settingsQuietOnDays(String days, String from, String to);
 
   /// No description provided for @aboutTitle.
   ///
@@ -4189,12 +4189,6 @@ abstract class AppLocalizations {
   /// In he, this message translates to:
   /// **'למחוק'**
   String get quietDelete;
-
-  /// No description provided for @quietMany.
-  ///
-  /// In he, this message translates to:
-  /// **'{count} לוחות זמנים: {lines}'**
-  String quietMany(String count, String lines);
 
   /// No description provided for @waitingSent.
   ///
@@ -4589,7 +4583,7 @@ abstract class AppLocalizations {
   /// No description provided for @googleSettingsOff.
   ///
   /// In he, this message translates to:
-  /// **'לא מחובר. כדאי, כדי שהחשבון יחזור בטלפון חדש'**
+  /// **'לא מחובר. כדאי, לטלפון חדש'**
   String get googleSettingsOff;
 
   /// No description provided for @googleTakenTitle.
@@ -4625,14 +4619,8 @@ abstract class AppLocalizations {
   /// No description provided for @autoYesBody.
   ///
   /// In he, this message translates to:
-  /// **'חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מכמה כוכבים:'**
+  /// **'חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מדליקים ומכבים במסך הבית.'**
   String get autoYesBody;
-
-  /// No description provided for @autoYesFrom.
-  ///
-  /// In he, this message translates to:
-  /// **'ממי'**
-  String get autoYesFrom;
 
   /// No description provided for @autoYesStars3.
   ///
@@ -5297,13 +5285,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsShareUsualHint.
   ///
   /// In he, this message translates to:
-  /// **'רק הזמנים הקבועים שהגדרת ב\"השגרה שלי\" (למשל א׳–ה׳ 07:30), ורק לחברים. אפשר לכבות בכל רגע.'**
+  /// **'רק הזמנים מ\"השגרה שלי\", ורק לחברים.'**
   String get settingsShareUsualHint;
 
   /// No description provided for @settingsShareUsualNoRoutine.
   ///
   /// In he, this message translates to:
-  /// **'קודם מגדירים זמנים קבועים ב\"השגרה שלי\". רק הם ישותפו, ורק עם החברים.'**
+  /// **'קודם מגדירים זמנים ב\"השגרה שלי\".'**
   String get settingsShareUsualNoRoutine;
 
   /// No description provided for @usualTitle.

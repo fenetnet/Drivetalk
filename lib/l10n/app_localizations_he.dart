@@ -247,7 +247,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get reportSend => 'שליחת דיווח';
 
   @override
-  String get settingsDriving => 'נסיעה';
+  String get settingsDriving => 'הנסיעה שלי';
 
   @override
   String get enable => 'להפעיל';
@@ -516,16 +516,11 @@ class AppLocalizationsHe extends AppLocalizations {
   String get realDidNotWorkOut => 'לא הסתדר הפעם. נחפש הזדמנות אחרת.';
 
   @override
-  String get routinesExplain =>
-      'זמנים קבועים שבהם הזמינות נדלקת לבד, למשל הנסיעה לעבודה.';
-
-  @override
   String get realBlockedBody =>
       'אנשים שחסמת לא יוצעו לך, והם לא יראו מתי יש לך זמן.';
 
   @override
-  String get settingsPrivacyBody =>
-      'מה נשמר ומה לא. אפשר גם למחוק מהשרת את מה שסונכרן מאנשי הקשר.';
+  String get settingsPrivacyBody => 'גם מחיקה של מה שסונכרן מאנשי הקשר';
 
   @override
   String get realNoAnswer => 'אין תשובה כרגע. נציע שוב בהזדמנות אחרת.';
@@ -1289,7 +1284,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get realCarBody =>
-      'כשהטלפון מתחבר לבלוטות׳ של הרכב, זה סימן שהנסיעה התחילה. עוזר לזהות נסיעה מהר יותר.';
+      'כשהטלפון מתחבר לבלוטות׳ של הרכב, הזמינות נדלקת לבד. כשהוא מתנתק, היא נכבית מיד, גם אם הדלקת אותה בעצמך.';
 
   @override
   String get realCarPick => 'בחירת הרכבים';
@@ -1854,16 +1849,19 @@ class AppLocalizationsHe extends AppLocalizations {
   String get settingsHideInCallHint => 'בזמן שיחה החברים לא יראו שאתה זמין.';
 
   @override
+  String get settingsVoiceAlerts => 'קול והתראות';
+
+  @override
+  String get autoYesFrom => 'מכמה כוכבים?';
+
+  @override
+  String get realCarNone => 'עוד לא נבחר רכב';
+
+  @override
+  String get realCarOffNote => 'הבלוטות׳ מתנתק? הזמינות נכבית מיד';
+
+  @override
   String get settingsQuietHours => 'שעות שקטות';
-
-  @override
-  String get settingsQuietOff =>
-      'בלי שעות שקטות. בנסיעה שמזוהה לבד, אפשר לקבל הצעות בכל שעה.';
-
-  @override
-  String settingsQuietOn(String from, String to) {
-    return 'בין השעה $from לשעה $to, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.';
-  }
 
   @override
   String get quietPickFrom => 'מאיזו שעה?';
@@ -2250,7 +2248,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get settingsTripNotifyBody =>
-      'לחברים שהפעילו בשבילך ⚡ כן אוטומטי. פעם ביום לכל היותר.';
+      'לחברים שהפעילו בשבילך ⚡, פעם ביום לכל היותר.';
 
   @override
   String get pushTestButton => 'שליחת התראת בדיקה אליי';
@@ -2344,11 +2342,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get quietDayLetters => 'א,ב,ג,ד,ה,ו,ש';
-
-  @override
-  String settingsQuietOnDays(String days, String from, String to) {
-    return 'בימים $days, בין השעה $from לשעה $to, בנסיעה שמזוהה לבד לא נסמן אותך פנוי.';
-  }
 
   @override
   String get aboutTitle => 'על DriveBond';
@@ -2506,11 +2499,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get quietDelete => 'למחוק';
-
-  @override
-  String quietMany(String count, String lines) {
-    return '$count לוחות זמנים: $lines';
-  }
 
   @override
   String waitingSent(String name) {
@@ -2737,8 +2725,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get googleSettingsTitle => 'חשבון Google';
 
   @override
-  String get googleSettingsOff =>
-      'לא מחובר. כדאי, כדי שהחשבון יחזור בטלפון חדש';
+  String get googleSettingsOff => 'לא מחובר. כדאי, לטלפון חדש';
 
   @override
   String get googleTakenTitle => 'לחשבון Google הזה כבר יש חשבון DriveBond';
@@ -2758,10 +2745,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get autoYesBody =>
-      'חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מכמה כוכבים:';
-
-  @override
-  String get autoYesFrom => 'ממי';
+      'חברים עם מספיק כוכבים מתחברים אליך מיד, בכל פעם שיש לך זמן. לא שואלים אותך: הטלפון פשוט מצלצל. מדליקים ומכבים במסך הבית.';
 
   @override
   String get autoYesStars3 => '3 כוכבים ומעלה';
@@ -3157,12 +3141,11 @@ class AppLocalizationsHe extends AppLocalizations {
   String get settingsShareUsual => 'החברים יראו מתי אני בדרך כלל בדרך';
 
   @override
-  String get settingsShareUsualHint =>
-      'רק הזמנים הקבועים שהגדרת ב\"השגרה שלי\" (למשל א׳–ה׳ 07:30), ורק לחברים. אפשר לכבות בכל רגע.';
+  String get settingsShareUsualHint => 'רק הזמנים מ\"השגרה שלי\", ורק לחברים.';
 
   @override
   String get settingsShareUsualNoRoutine =>
-      'קודם מגדירים זמנים קבועים ב\"השגרה שלי\". רק הם ישותפו, ורק עם החברים.';
+      'קודם מגדירים זמנים ב\"השגרה שלי\".';
 
   @override
   String get usualTitle => 'מתי החברים בדרך כלל פנויים';
