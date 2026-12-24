@@ -32,6 +32,7 @@ Future<void> startFree(
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         title: Text(l.permIntroTitle),
         content: SingleChildScrollView(child: Text(l.permIntroBody)),
         actions: [
@@ -71,6 +72,7 @@ Future<void> openRealDuration(
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         title: Text(l.permIntroTitle),
         content: SingleChildScrollView(child: Text(l.permIntroBody)),
         actions: [
@@ -123,6 +125,7 @@ Future<void> setAutoDriving(
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(l.realAutoDrivingDialogTitle),
       content: Text(l.realAutoDrivingDialogBody),
       actions: [
@@ -530,7 +533,10 @@ class _FreeNowCard extends ConsumerWidget {
           const SizedBox(height: 16),
           if (others + shift > 0)
             SizedBox(
-              height: 138,
+              // Taller with the phone's large text.
+              height:
+                  112 +
+                  MediaQuery.textScalerOf(context).scale(26).clamp(26, 52),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: others + shift,
@@ -742,6 +748,7 @@ Future<void> askFreeFriend(
   final go = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(l.askTitle(friend.name)),
       content: Text(meFree ? l.askBody : l.askBodyNotFree),
       actions: [
@@ -786,6 +793,7 @@ Future<void> _notNowNote(
   return showDialog<void>(
     context: context,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(l.freeNotNowTitle(p.name)),
       content: Text(body),
       actions: [
@@ -1449,7 +1457,9 @@ class _NoFriendsCard extends ConsumerWidget {
           FilledButton.icon(
             onPressed: busy
                 ? null
-                : () => ref.read(realProvider.notifier).syncContacts(),
+                // The people found open right away (they used to appear at
+                // the top, out of sight).
+                : () => openContactPicker(context, ref),
             icon: const Icon(Icons.contacts_rounded),
             label: Text(l.realContactsButton),
           ),
@@ -1557,7 +1567,7 @@ class _MilestonePartyState extends ConsumerState<_MilestoneParty> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(realProvider.select((s) => s.snapshot?.talks.length));
+    ref.watch(realProvider.select((s) => s.snapshot?.talkCount));
     final stage = ref.watch(realProvider.select((s) => s.callStage));
     final s = ref.watch(realProvider);
     final now = ref.watch(realNowProvider);
@@ -1584,6 +1594,7 @@ class _MilestonePartyState extends ConsumerState<_MilestoneParty> {
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         icon: Text(first ? '🎉' : '🔥', style: const TextStyle(fontSize: 56)),
         title: Text(
           first ? l.milestoneFirstTitle : l.milestoneTitle(n),
@@ -1902,8 +1913,11 @@ class _HowFriendsSeeMe extends ConsumerWidget {
     final inCall = mine.inCallAt(now);
     final text = !inCall
         ? l.friendsSeeMeFree(
-            modeLabel(l, mine.mode),
-            timeLeftLabel(l, mine, now),
+            // Each thing once: an automatic trip has no end time to show.
+            mine.auto
+                ? modeLabel(l, mine.mode)
+                : '${modeLabel(l, mine.mode)} · '
+                      '${l.timeLeftMinutes(mine.minutesLeftAt(now))}',
           )
         : hide
         ? l.friendsSeeMeHidden

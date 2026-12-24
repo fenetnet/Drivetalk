@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seen outside the app (the list of widgets): the phone's language, Hebrew
+     unless it is English - as in the app. -->
+<resources>
+    <string name="widget_friends_name">DriveBond — who\'s free</string>
+</resources>

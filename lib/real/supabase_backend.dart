@@ -333,6 +333,9 @@ class SupabaseRealBackend implements RealBackend {
       list('mine'),
       one('auto_yes'),
       list('usual'),
+      [
+        {'n': m['old_talks'] ?? 0},
+      ],
     ];
   }
 
@@ -576,6 +579,10 @@ class SupabaseRealBackend implements RealBackend {
       },
       offers: [for (final r in results[2]) _offer(r)],
       lastTalk: _lastTalk(results[3], me),
+      // (Only in the one answer, from server 86.)
+      oldTalks: results.length > 17
+          ? (results[17].firstOrNull?['n'] as num? ?? 0).toInt()
+          : 0,
       talks: [
         for (final r in results[3])
           (

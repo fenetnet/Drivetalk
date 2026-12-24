@@ -29,15 +29,17 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
         }
         return try {
             val wait = if (quick) 4_000 else 10_000
+            val token = store.token
             val (code, text) = Http.post(
                 "${store.url}/rest/v1/rpc/$fn",
                 store.key,
-                body.put("p_token", store.token).toString(),
+                body.put("p_token", token).toString(),
                 wait,
                 wait,
             )
             if (code in 200..299) {
                 lastError = null
+                if (text.trim().trim('"') == "bad_token") store.tokenGone(token)
                 text
             } else {
                 lastError = "server $code: ${text.replace('\n', ' ').take(80)}"
@@ -77,8 +79,12 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
      * trip tells the push function; a renewal has nothing to send (a
      * question it creates is sent by the service, see pollOffers).
      */
-    fun start(new: Boolean = true): String? =
+    fun start(new: Boolean = true): String? = if (store.token.isEmpty()) {
+        // Another phone took over this account (see DrivingStore.tokenGone).
+        "bad_token"
+    } else {
         rpc("auto_start", JSONObject().put("p_minutes", LEASE_MINUTES))?.trim('"')?.also { if (new) kick() }
+    }
 
     companion object {
         /** The push server function as deployed in Supabase (D-119). */
@@ -91,15 +97,25 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
 
     fun stop(): String? = rpc("auto_stop", JSONObject())?.trim('"')
 
-    /** One tap (widget / tile): free for [minutes]. False if not allowed. */
-    fun startManual(minutes: Int, mode: String = "free", circle: String = ""): Boolean {
+    /**
+     * Free for [minutes]. False if not allowed. The widget and the tile name
+     * nobody: whoever I chose in "available to…" sees me. A routine names its
+     * group ([circle]) or [everyone].
+     */
+    fun startManual(minutes: Int, mode: String = "free", circle: String = "", everyone: Boolean = false): Boolean {
         val body = JSONObject().put("p_minutes", minutes).put("p_mode", mode)
-        if (circle.isNotEmpty()) {
-            val r = rpc("device_start", JSONObject(body.toString()).put("p_circle", circle))
-            if (r != null) return (r.trim() != "null").also { if (it) kick() }
-            // Older server without circles here: for everyone instead.
+        // Meant for one group: only for them, or not at all (a network hiccup
+        // must never open it to everyone).
+        if (circle.isNotEmpty()) body.put("p_circle", circle)
+        val r = if (everyone && circle.isEmpty()) {
+            rpc("device_start", JSONObject(body.toString()).put("p_everyone", true))
+                // A server from before 86 doesn't know the word: there, no
+                // group is everyone.
+                ?: if (lastError?.startsWith("server 404") == true) rpc("device_start", body) else null
+        } else {
+            rpc("device_start", body)
         }
-        return (rpc("device_start", body)?.let { it.trim() != "null" } ?: false).also { if (it) kick() }
+        return (r?.let { it.trim() != "null" } ?: false).also { if (it) kick() }
     }
 
     /** "Stop" on the notification: end any availability (manual too). */

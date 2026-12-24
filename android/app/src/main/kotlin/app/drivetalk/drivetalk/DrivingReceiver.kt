@@ -164,5 +164,12 @@ class DrivingBootReceiver : BroadcastReceiver() {
         TripCheck.stop(context)
         if (store.enabled) DrivingDetection.register(context)
         Routines.schedule(context)
+        // A "not available" that never got out before the restart.
+        StopNow.owed(context)
+        // Restarted (or updated) in the car: Android doesn't say "connected"
+        // again.
+        if (store.enabled && CarLink.connected(context) == true) {
+            DrivingReceiver.onVehicle(context, true, "car bluetooth, after a restart")
+        }
     }
 }

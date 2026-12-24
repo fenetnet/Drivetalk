@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -33,7 +34,7 @@ class RealNow extends Notifier<DateTime> {
 
 /// Simple words for an error code. Never shows technical details.
 String realErrorText(AppLocalizations l, String code) => switch (code) {
-  'offline' => l.realErrorOffline,
+  'offline' => l.realErrorOfflineAction,
   'anonymous_disabled' => l.realErrorAnonymousDisabled,
   'bad_key' => l.realErrorGeneric('bad_key — המפתח הציבורי לא תקין'),
   'schema_missing' => l.realErrorSchema,
@@ -75,15 +76,16 @@ extension MomentColors on MomentStyle {
   (Color, Color) get rings => switch (this) {
     MomentStyle.light => (AppColors.blush, AppColors.blushDeep),
     MomentStyle.coral => (const Color(0xFF1866BA), const Color(0xFF1A6FC4)),
-    MomentStyle.green => (const Color(0xFF367A63), const Color(0xFF3F8A70)),
+    MomentStyle.green => (const Color(0xFF337460), const Color(0xFF397F67)),
     MomentStyle.dark => (const Color(0xFF1B1F2D), const Color(0xFF1F2434)),
   };
 
   Color get text => this == MomentStyle.light ? AppColors.ink : Colors.white;
   Color get softText => switch (this) {
-    MomentStyle.light => AppColors.inkSoft,
+    // Darker than usual: it's read on the blue circles too.
+    MomentStyle.light => const Color(0xFF55525F),
     MomentStyle.dark => const Color(0xFFC9CCDA),
-    _ => Colors.white.withValues(alpha: 0.9),
+    _ => Colors.white.withValues(alpha: 0.97),
   };
   bool get onColor => this != MomentStyle.light;
 }
@@ -238,8 +240,9 @@ class PrimaryPill extends StatelessWidget {
             _ => Colors.white,
           };
     final big = height >= 100;
-    return SizedBox(
-      height: height,
+    final k = MomentScale.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: math.max(48, height * k)),
       child: FilledButton(
         style: FilledButton.styleFrom(
           backgroundColor: bg,
@@ -247,11 +250,11 @@ class PrimaryPill extends StatelessWidget {
           elevation: style.onColor ? 6 : 2,
           shadowColor: const Color(0x550D2A4A),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(height / 2.2),
+            borderRadius: BorderRadius.circular(height * k / 2.2),
           ),
           textStyle: TextStyle(
             fontFamily: 'Rubik',
-            fontSize: big ? 32 : 24,
+            fontSize: (big ? 32 : 24) * (k < 1 ? 0.5 + k / 2 : 1),
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -260,7 +263,7 @@ class PrimaryPill extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: big ? 40 : 28),
+              Icon(icon, size: (big ? 40 : 28) * k),
               const SizedBox(width: 12),
             ],
             // Never "…": a long label gets smaller instead (small phones).
@@ -293,14 +296,16 @@ class SecondaryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final k = MomentScale.of(context);
+    final minHeight = math.max(48.0, height * k);
     final text = TextStyle(
       fontFamily: 'Rubik',
-      fontSize: height >= 80 ? 26 : 19,
+      fontSize: (height >= 80 ? 26 : 19) * (k < 1 ? 0.5 + k / 2 : 1),
       fontWeight: FontWeight.w700,
     );
     if (style == MomentStyle.dark) {
-      return SizedBox(
-        height: height,
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
         child: FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.driverCard,
@@ -311,13 +316,13 @@ class SecondaryPill extends StatelessWidget {
             ),
           ),
           onPressed: onTap,
-          child: Text(label),
+          child: Text(label, textAlign: TextAlign.center),
         ),
       );
     }
     final fg = style.onColor ? Colors.white : AppColors.ink;
-    return SizedBox(
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           foregroundColor: fg,
@@ -333,10 +338,23 @@ class SecondaryPill extends StatelessWidget {
           ),
         ),
         onPressed: onTap,
-        child: Text(label),
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }
+}
+
+/// How much the big buttons of a moment shrink on a short screen (a small
+/// phone, or one lying sideways in the car): 1 = as designed.
+class MomentScale extends InheritedWidget {
+  const MomentScale({super.key, required this.scale, required super.child});
+  final double scale;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MomentScale>()?.scale ?? 1;
+
+  @override
+  bool updateShouldNotify(MomentScale old) => old.scale != scale;
 }
 
 /// Kept for screens that still use it (big icon button).
@@ -441,7 +459,13 @@ class MomentLayout extends ConsumerWidget {
     this.style = MomentStyle.light,
     this.footer,
     this.header,
+    this.fit = true,
   });
+
+  /// The question itself is always seen whole: on a short screen, or with
+  /// very large text, it gets smaller instead of hiding behind the
+  /// buttons. False for long texts, which scroll.
+  final bool fit;
   final Widget top;
   final List<Widget> actions;
   final MomentStyle style;
@@ -490,69 +514,131 @@ class MomentLayout extends ConsumerWidget {
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (header != null) Center(child: header),
-                  Expanded(
-                    child: Center(child: SingleChildScrollView(child: top)),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final sideways =
+                    box.maxWidth > box.maxHeight && box.maxHeight < 520;
+                final k = sideways
+                    ? 0.62
+                    : ((box.maxHeight - 60) / 640).clamp(0.62, 1.0);
+                final pad = k < 1 ? 14.0 : 20.0;
+                final question = LayoutBuilder(
+                  builder: (context, room) => Center(
+                    child: fit
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(width: room.maxWidth, child: top),
+                          )
+                        : SingleChildScrollView(child: top),
                   ),
-                  if (listening)
-                    // "Listening now": big and clear, from a glance (D-138).
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: st.onColor
-                              ? AppColors.sand
-                              : AppColors.terracotta,
-                          borderRadius: BorderRadius.circular(40),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.mic_rounded,
-                              size: 34,
-                              color: st.onColor
-                                  ? AppColors.terracotta
-                                  : Colors.white,
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                l.driverListening,
-                                style: TextStyle(
-                                  color: st.onColor
-                                      ? AppColors.terracotta
-                                      : Colors.white,
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w700,
+                );
+                final buttons = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (listening)
+                      _Listening(style: st, text: l.driverListening),
+                    for (final a in actions) ...[a, SizedBox(height: 14 * k)],
+                    if (footer != null)
+                      Text(
+                        footer!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: st.softText, fontSize: 13),
+                      ),
+                  ],
+                );
+                return MomentScale(
+                  scale: k,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(24, pad, 24, pad),
+                    child: sideways
+                        // Lying sideways (a car mount): who asks on one
+                        // side, the buttons on the other.
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    ?header,
+                                    Expanded(child: question),
+                                  ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  for (final a in actions) ...[a, const SizedBox(height: 14)],
-                  if (footer != null)
-                    Text(
-                      footer!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: st.softText, fontSize: 13),
-                    ),
-                ],
-              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                child: Center(
+                                  child: SingleChildScrollView(child: buttons),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (header != null) Center(child: header),
+                              Expanded(child: question),
+                              const SizedBox(height: 8),
+                              // Very large text: the buttons scroll, the
+                              // question keeps its third of the screen.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: box.maxHeight * 0.64,
+                                ),
+                                child: SingleChildScrollView(child: buttons),
+                              ),
+                            ],
+                          ),
+                  ),
+                );
+              },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Listening now": big and clear, from a glance (D-138).
+class _Listening extends StatelessWidget {
+  const _Listening({required this.style, required this.text});
+  final MomentStyle style;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = MomentScale.of(context);
+    final color = style.onColor ? AppColors.terracotta : Colors.white;
+    // Big already: with the phone's largest text it must not push "yes" away.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 14 * k),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12 * k),
+          decoration: BoxDecoration(
+            color: style.onColor ? AppColors.sand : AppColors.terracotta,
+            borderRadius: BorderRadius.circular(40),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.mic_rounded, size: 34 * k, color: color),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: k < 1 ? 17 : 21,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -772,16 +858,24 @@ Future<void> editMyPhone(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(l.realMyNumber),
-      content: TextField(
-        controller: phone,
-        keyboardType: TextInputType.phone,
-        textDirection: TextDirection.ltr,
-        decoration: InputDecoration(
-          labelText: l.realPhoneLabel,
-          helperText: l.realPhoneHelp,
-          helperMaxLines: 5,
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: phone,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: l.realPhoneLabel),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l.realPhoneHelp,
+            style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -813,6 +907,7 @@ Future<void> openFeedbackDialog(
   final send = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(problem ? l.problemTitle : l.feedbackTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -850,7 +945,7 @@ Future<void> openFeedbackDialog(
   if (send ?? false) {
     await (problem ? c.reportProblem(text.text) : c.sendFeedback(text.text));
   }
-  text.dispose();
+  // (Not disposed here: the dialog is still fading out with it.)
 }
 
 /// "Keep my account with Google" (Settings, Home card). When that Google
@@ -863,6 +958,7 @@ Future<void> connectGoogleFlow(BuildContext context, WidgetRef ref) async {
   final move = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Text(l.googleTakenTitle),
       content: Text(l.googleTakenBody),
       actions: [

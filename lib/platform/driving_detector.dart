@@ -431,8 +431,17 @@ class FakeDrivingDetector implements DrivingDetector {
   var stopping = false;
   final _events = StreamController<String>.broadcast(sync: true);
 
+  /// Like the phone: asking for the status sends an owed "stop" now.
+  void Function()? onOwed;
+
   @override
-  Future<DrivingStatus> status() async => DrivingStatus(
+  Future<DrivingStatus> status() async {
+    final now = _status();
+    if (stopping) onOwed?.call();
+    return now;
+  }
+
+  DrivingStatus _status() => DrivingStatus(
     inCallNow: inCallNow,
     stopping: stopping,
     supported: supported,

@@ -60,12 +60,12 @@ object TripRules {
         )
         // The car is still connected: standing in traffic doesn't end it —
         // only walking away, or the car disconnecting.
-        byCarBluetooth -> OnTrip(walkSamples, stillSince)
+        byCarBluetooth -> OnTrip(if (r.still >= SURE) 0 else walkSamples, stillSince)
         r.still >= SURE -> {
             val since = if (stillSince == 0L) now else stillSince
             OnTrip(0, since, if (now - since >= PARKED_MS) "still 6 min" else null)
         }
-        else -> OnTrip(walkSamples, stillSince)
+        else -> OnTrip(walkSamples, if (r.vehicle > r.still) 0L else stillSince)
     }
 
     /** Just got out of the car: "in a vehicle" is old news. */
@@ -76,8 +76,7 @@ object TripRules {
      * The car's Bluetooth, as the service sees it every few seconds. Gone
      * only after it was seen connected, and twice in a row (not a blink).
      */
-    class CarWatch {
-        private var seen = false
+    class CarWatch(private var seen: Boolean = false) {
         private var missing = 0
 
         fun gone(connected: Boolean?): Boolean {

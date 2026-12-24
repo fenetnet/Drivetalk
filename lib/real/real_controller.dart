@@ -1571,7 +1571,10 @@ class RealController extends Notifier<RealState> {
     final mine = myActiveAvailability(state, _now());
     if (mine == null || mine.auto) return;
     final detector = ref.read(drivingDetectorProvider);
-    await _ensureDevice();
+    // Asking the phone for its status also sends a "stop" still owed from
+    // before — which would end what I just started. Starting voids it, so
+    // straight to it when this phone is already set up.
+    if (!state.driving.configured) await _ensureDevice();
     if (ask) await detector.requestNotificationPermission();
     final tripOnly = _store.getString(_tripOnlyKey);
     await detector.startAvailable(
@@ -2022,6 +2025,8 @@ class RealController extends Notifier<RealState> {
         return t.name ?? '';
       }
       _event('google_back');
+      // Back on a new phone: nothing here is "new in the update".
+      _store.setString(_whatsNewKey, _whatsNewId);
       state = state.copyWith(phase: RealPhase.ready, busy: false);
       await refresh();
       if (!ref.mounted) return null;
@@ -4178,12 +4183,13 @@ class RealController extends Notifier<RealState> {
     await syncContacts(ask: false, auto: true);
   }
 
-  Future<List<RealProfile>> blockedPeople() async {
+  /// Null: the list didn't arrive (the screen says so, never "nobody").
+  Future<List<RealProfile>?> blockedPeople() async {
     try {
       return await _backend.blockedPeople();
     } on RealBackendException catch (e) {
-      _setError(e.code, show: true);
-      return const [];
+      _setError(e.code);
+      return null;
     }
   }
 
@@ -4320,7 +4326,7 @@ class RealController extends Notifier<RealState> {
   // ------------------------------------------------- first call, 🔥 (D-159)
 
   /// Talks through the app (both said yes and someone said "we talked").
-  int get talkCount => state.snapshot?.talks.length ?? 0;
+  int get talkCount => state.snapshot?.talkCount ?? 0;
 
   /// Celebrated once each (owner): the first talk, then 5, 10, 25, 50, 100.
   static const milestones = [1, 5, 10, 25, 50, 100];
@@ -4436,7 +4442,7 @@ class RealController extends Notifier<RealState> {
     unawaited(_quickOff(snap));
     _nameNewFriends(snap);
     if (_store.getString(_milestoneKey) == null) {
-      final n = snap.talks.length;
+      final n = snap.talkCount;
       _store.setString(
         _milestoneKey,
         '${milestones.lastWhere((m) => m <= n, orElse: () => 0)}',

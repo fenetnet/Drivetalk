@@ -682,8 +682,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'We found $count people from your contacts',
-      one: 'We found one person from your contacts',
+      other: 'You already have $count friends here',
+      one: 'You already have one friend here',
     );
     return '$_temp0';
   }
@@ -816,6 +816,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get realErrorOffline =>
       'No internet connection. We\'ll retry by ourselves.';
+
+  @override
+  String get realErrorOfflineAction =>
+      'Not done: there\'s no internet connection. Try again when you\'re back online.';
 
   @override
   String realErrorGeneric(String code) {
@@ -1454,7 +1458,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunRoutineBody =>
-      'Mark one time or more. Sun–Thu at that time we\'ll mark that you have time — for half an hour. Change the time with the pencil, and you can change everything in Settings → My routine.';
+      'Mark one time or more. Sun–Thu at that time we\'ll mark that you have time — for half an hour. Change the time with the pencil, and you can add or remove times in Settings → My routine too.';
 
   @override
   String firstRunRoutineMorning(String time) {
@@ -2362,8 +2366,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get versionNotifBody => 'Tap to update on Google Play';
 
   @override
-  String friendsSeeMeFree(String mode, String left) {
-    return 'Friends see: free · $mode · $left';
+  String friendsSeeMeFree(String status) {
+    return 'Friends see: $status';
   }
 
   @override
@@ -2529,7 +2533,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutFeedbackBody =>
-      'The app is still in testing. Every note helps: what you liked, what confused you, and what didn\'t work.';
+      'The app keeps improving. Every note helps: what you liked, what confused you, and what didn\'t work.';
 
   @override
   String get meInRow => 'Me';
@@ -2539,7 +2543,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String quietRangeLine(String days, String from, String to) {
-    return '$days: $from–$to';
+    return '$days: from $from to $to';
   }
 
   @override
@@ -2870,6 +2874,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modeFreeShort => 'Free';
 
   @override
+  String modeFreeOf(String gender) {
+    String _temp0 = intl.Intl.selectLogic(gender, {'other': 'Free'});
+    return '$_temp0';
+  }
+
+  @override
   String get startDriving => 'I\'m driving';
 
   @override
@@ -3039,6 +3049,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get realCarPickHint =>
       'You can mark several cars, e.g. a private car and a work car.';
+
+  @override
+  String get realCarBluetoothOff =>
+      'We can\'t see any Bluetooth devices right now. Turn on the phone\'s Bluetooth and try again. Your chosen cars are kept.';
+
+  @override
+  String get realCarNotHere => 'Not in the phone\'s Bluetooth list right now';
+
+  @override
+  String get loadFailed =>
+      'We couldn\'t load this. Try again when you\'re online.';
 
   @override
   String get realCarSave => 'Save';

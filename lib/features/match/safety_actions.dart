@@ -16,6 +16,7 @@ Future<void> confirmBlock(
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       content: Text(l.personBlockConfirm(person.name)),
       actions: [
         TextButton(

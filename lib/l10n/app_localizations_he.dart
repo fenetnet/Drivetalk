@@ -669,8 +669,8 @@ class AppLocalizationsHe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'מצאנו $count אנשים מאנשי הקשר',
-      one: 'מצאנו אדם אחד מאנשי הקשר',
+      other: 'כבר יש לך כאן $count חברים',
+      one: 'כבר יש לך כאן חבר אחד',
     );
     return '$_temp0';
   }
@@ -799,6 +799,10 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get realErrorOffline => 'אין חיבור לאינטרנט. ננסה שוב לבד.';
+
+  @override
+  String get realErrorOfflineAction =>
+      'לא בוצע, כי אין חיבור לאינטרנט. כדאי לנסות שוב כשיש חיבור.';
 
   @override
   String realErrorGeneric(String code) {
@@ -1423,7 +1427,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get firstRunRoutineBody =>
-      'מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר לשנות הכול גם בהגדרות ← השגרה שלי.';
+      'מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר להוסיף ולמחוק גם בהגדרות ← השגרה שלי.';
 
   @override
   String firstRunRoutineMorning(String time) {
@@ -1846,7 +1850,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get settingsHideInCall => 'להסתיר כשאני בשיחה';
 
   @override
-  String get settingsHideInCallHint => 'בזמן שיחה החברים לא יראו שאתה זמין.';
+  String get settingsHideInCallHint => 'בזמן שיחה החברים לא יראו שיש לך זמן.';
 
   @override
   String get settingsVoiceAlerts => 'קול והתראות';
@@ -2309,8 +2313,8 @@ class AppLocalizationsHe extends AppLocalizations {
   String get versionNotifBody => 'לחיצה לעדכון ב-Google Play';
 
   @override
-  String friendsSeeMeFree(String mode, String left) {
-    return 'חברים רואים: פנוי · $mode · $left';
+  String friendsSeeMeFree(String status) {
+    return 'חברים רואים: $status';
   }
 
   @override
@@ -2474,7 +2478,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get aboutFeedbackBody =>
-      'האפליקציה עדיין בבדיקה. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.';
+      'האפליקציה ממשיכה להשתפר. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.';
 
   @override
   String get meInRow => 'אני';
@@ -2484,7 +2488,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String quietRangeLine(String days, String from, String to) {
-    return '$days: $from–$to';
+    return '$days: מ-$from עד $to';
   }
 
   @override
@@ -2806,6 +2810,16 @@ class AppLocalizationsHe extends AppLocalizations {
   String get modeFreeShort => 'פנוי';
 
   @override
+  String modeFreeOf(String gender) {
+    String _temp0 = intl.Intl.selectLogic(gender, {
+      'female': 'פנויה',
+      'male': 'פנוי',
+      'other': 'יש זמן',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get startDriving => 'אני בנסיעה';
 
   @override
@@ -2973,6 +2987,17 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get realCarPickHint =>
       'אפשר לסמן כמה רכבים, למשל רכב פרטי ורכב עבודה.';
+
+  @override
+  String get realCarBluetoothOff =>
+      'לא מצאנו כרגע מכשירי בלוטות׳. כדאי להדליק את הבלוטות׳ בטלפון ולנסות שוב. הרכבים שנבחרו נשמרו.';
+
+  @override
+  String get realCarNotHere => 'לא מחובר לטלפון כרגע';
+
+  @override
+  String get loadFailed =>
+      'לא הצלחנו לטעון. כדאי לנסות שוב כשיש חיבור לאינטרנט.';
 
   @override
   String get realCarSave => 'שמירה';

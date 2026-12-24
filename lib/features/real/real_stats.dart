@@ -299,6 +299,7 @@ class _NotesScreen extends ConsumerWidget {
               onTap: () => showDialog<void>(
                 context: context,
                 builder: (d) => AlertDialog(
+                  scrollable: true,
                   title: Text(notes[i].title),
                   content: SingleChildScrollView(
                     child: Column(

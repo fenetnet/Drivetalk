@@ -37,8 +37,8 @@ class RealOfferScreen extends ConsumerWidget {
     // "both free for…" line below (never two different numbers).
     final when = theirs != null && theirs.isActiveAt(now)
         ? theirs.auto || (shared != null && shared > 0)
-              ? modeLabel(l, theirs.mode)
-              : '${modeLabel(l, theirs.mode)} · '
+              ? friendModeLabel(l, theirs.mode, other.gender)
+              : '${friendModeLabel(l, theirs.mode, other.gender)} · '
                     '${l.timeLeftMinutes(theirs.minutesLeftAt(now))}'
         : null;
     final last = offer.lastTalk;
@@ -379,18 +379,30 @@ class RealFeedbackScreen extends ConsumerWidget {
     final c = ref.read(realProvider.notifier);
     final call = s.call;
     final name = call?.other.name ?? '';
-    Widget choice(String label, int days, {bool main = false}) => SizedBox(
-      height: 60,
-      child: main
-          ? FilledButton(
-              onPressed: () => c.afterCall(days),
-              child: Text(label, style: const TextStyle(fontSize: 18)),
-            )
-          : OutlinedButton(
-              onPressed: () => c.afterCall(days),
-              child: Text(label, style: const TextStyle(fontSize: 18)),
-            ),
-    );
+    Widget choice(String label, int days, {bool main = false}) =>
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            // On a short screen the question needs the room.
+            minHeight: MediaQuery.sizeOf(context).height < 640 ? 50 : 60,
+          ),
+          child: main
+              ? FilledButton(
+                  onPressed: () => c.afterCall(days),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                )
+              : OutlinedButton(
+                  onPressed: () => c.afterCall(days),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                ),
+        );
     return MomentLayout(
       // Skipping keeps the usual 3 quiet days.
       header: Align(

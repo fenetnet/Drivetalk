@@ -358,7 +358,7 @@
   "firstRunContactsTitle": "נראה מי מהאנשים שלך כבר כאן",
   "firstRunContactsBody": "רק מספרים, מוצפנים. שמות לא יוצאים מהטלפון.",
   "firstRunContactsGo": "לחפש באנשי הקשר",
-  "firstRunFound": "{count, plural, =1{מצאנו אדם אחד מאנשי הקשר} other{מצאנו {count} אנשים מאנשי הקשר}}",
+  "firstRunFound": "{count, plural, =1{כבר יש לך כאן חבר אחד} other{כבר יש לך כאן {count} חברים}}",
   "@firstRunFound": {
     "placeholders": {
       "count": {
@@ -446,6 +446,7 @@
     }
   },
   "realErrorOffline": "אין חיבור לאינטרנט. ננסה שוב לבד.",
+  "realErrorOfflineAction": "לא בוצע, כי אין חיבור לאינטרנט. כדאי לנסות שוב כשיש חיבור.",
   "realErrorGeneric": "משהו השתבש ({code}). אפשר לנסות שוב.",
   "@realErrorGeneric": {
     "placeholders": {
@@ -781,7 +782,7 @@
   "newFriendOk": "מעולה",
   "notNowShort": "לא עכשיו",
   "firstRunRoutineTitle": "באילו שעות יש לך בדרך כלל נסיעה?",
-  "firstRunRoutineBody": "מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר לשנות הכול גם בהגדרות ← השגרה שלי.",
+  "firstRunRoutineBody": "מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר להוסיף ולמחוק גם בהגדרות ← השגרה שלי.",
   "firstRunRoutineMorning": "בוקר · {time} · בדרך לעבודה",
   "firstRunRoutineEvening": "ערב · {time} · בדרך הביתה",
   "firstRunRoutineNone": "לא קבוע",
@@ -1052,7 +1053,7 @@
   "settingsAnonymous": "להופיע בלי שם כשיש לי זמן",
   "settingsAnonymousHint": "החברים רואים רק כמה פנויים, לא מי.",
   "settingsHideInCall": "להסתיר כשאני בשיחה",
-  "settingsHideInCallHint": "בזמן שיחה החברים לא יראו שאתה זמין.",
+  "settingsHideInCallHint": "בזמן שיחה החברים לא יראו שיש לך זמן.",
   "settingsVoiceAlerts": "קול והתראות",
   "autoYesFrom": "מכמה כוכבים?",
   "realCarNone": "עוד לא נבחר רכב",
@@ -1552,13 +1553,10 @@
   "@versionNotifTitle": {},
   "versionNotifBody": "לחיצה לעדכון ב-Google Play",
   "@versionNotifBody": {},
-  "friendsSeeMeFree": "חברים רואים: פנוי · {mode} · {left}",
+  "friendsSeeMeFree": "חברים רואים: {status}",
   "@friendsSeeMeFree": {
     "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "left": {
+      "status": {
         "type": "String"
       }
     }
@@ -1663,7 +1661,7 @@
   "@aboutNever5": {},
   "aboutFeedbackTitle": "עזרו לנו לשפר",
   "@aboutFeedbackTitle": {},
-  "aboutFeedbackBody": "האפליקציה עדיין בבדיקה. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.",
+  "aboutFeedbackBody": "האפליקציה ממשיכה להשתפר. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.",
   "@aboutFeedbackBody": {},
   "meInRow": "אני",
   "@meInRow": {
@@ -1671,7 +1669,7 @@
   },
   "quietEveryDay": "כל יום",
   "@quietEveryDay": {},
-  "quietRangeLine": "{days}: {from}–{to}",
+  "quietRangeLine": "{days}: מ-{from} עד {to}",
   "@quietRangeLine": {
     "placeholders": {
       "days": {
@@ -1865,6 +1863,14 @@
   },
   "homeAutoYesOffBody": "כבוי. כשדולק, חברים קרובים מתחברים אליך מיד כשיש לך זמן, בלי שאלה.",
   "modeFreeShort": "פנוי",
+  "modeFreeOf": "{gender, select, female{פנויה} male{פנוי} other{יש זמן}}",
+  "@modeFreeOf": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
   "startDriving": "אני בנסיעה",
   "startFree": "יש לי זמן",
   "startHint": "לחיצה אחת = 30 דקות. אפשר לשנות אחר כך.",
@@ -1952,6 +1958,9 @@
   "aboutTourOpen": "איך זה עובד – ב-3 תמונות",
   "aboutTourDone": "הבנתי",
   "realCarPickHint": "אפשר לסמן כמה רכבים, למשל רכב פרטי ורכב עבודה.",
+  "realCarBluetoothOff": "לא מצאנו כרגע מכשירי בלוטות׳. כדאי להדליק את הבלוטות׳ בטלפון ולנסות שוב. הרכבים שנבחרו נשמרו.",
+  "realCarNotHere": "לא מחובר לטלפון כרגע",
+  "loadFailed": "לא הצלחנו לטעון. כדאי לנסות שוב כשיש חיבור לאינטרנט.",
   "realCarSave": "שמירה",
   "journeyTitle": "השיחה הראשונה שלך – 3 צעדים",
   "journeyStep1": "להוסיף חבר",

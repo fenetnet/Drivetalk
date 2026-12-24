@@ -98,18 +98,29 @@ object Routines {
         }
     }
 
-    /** The routine whose time is now (within 20 minutes), if any. */
+    /**
+     * The routine whose time is now, if any (the latest one). Android may
+     * deliver the alarm up to an hour late: then only what's left of the
+     * routine's time counts.
+     */
     fun due(context: Context, now: Long): Routine? {
+        val store = DrivingStore(context)
         val c = Calendar.getInstance().apply { timeInMillis = now }
-        return parse(DrivingStore(context).routines).firstOrNull { r ->
-            if (!r.enabled) return@firstOrNull false
+        return parse(store.routines).sortedByDescending { it.hour * 60 + it.minute }.firstNotNullOfOrNull { r ->
+            if (!r.enabled) return@firstNotNullOfOrNull null
             val start = (c.clone() as Calendar).apply {
                 set(Calendar.HOUR_OF_DAY, r.hour)
                 set(Calendar.MINUTE, r.minute)
                 set(Calendar.SECOND, 0)
             }
-            isoDay(c) in r.days && now >= start.timeInMillis &&
-                now - start.timeInMillis < 20 * 60_000L
+            val late = now - start.timeInMillis
+            // Out of the car since the routine's time: too late for it.
+            if (isoDay(c) !in r.days || late < 0L || store.carOffAt >= start.timeInMillis) {
+                return@firstNotNullOfOrNull null
+            }
+            if (late < 20 * 60_000L) return@firstNotNullOfOrNull r
+            val left = r.minutes - (late / 60_000L).toInt()
+            if (late < 60 * 60_000L && left >= 10) r.copy(minutes = left) else null
         }
     }
 }
@@ -177,8 +188,18 @@ class RoutineReceiver : BroadcastReceiver() {
 
     private fun start(app: Context, store: DrivingStore, minutes: Int, mode: String, circle: String) {
         val now = System.currentTimeMillis()
-        val ok = DrivingApi(store).startManual(minutes, mode, circle)
-        if (ok) {
+        val api = DrivingApi(store)
+        var ok = api.startManual(minutes, mode, circle, everyone = circle.isEmpty())
+        if (!ok && api.lastError?.startsWith("no network") == true) {
+            // No reception at that moment: once more, or it's off until
+            // tomorrow.
+            Thread.sleep(5_000)
+            ok = store.carOffAt < now && api.startManual(minutes, mode, circle, everyone = circle.isEmpty())
+        }
+        if (ok && store.carOffAt >= now) {
+            // The car disconnected while this was on its way: not free.
+            StopNow.send(app, StopNow.What.ALL)
+        } else if (ok) {
             store.availableUntil = now + minutes * 60_000L
             store.endWithTrip = false
             // No separate "your availability turned on" notice (owner,

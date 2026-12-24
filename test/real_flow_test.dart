@@ -1555,12 +1555,27 @@ void main() {
       await connect();
       final y = me.s.snapshot!.friends.single;
       await me.c.block(y);
-      expect((await me.c.blockedPeople()).single.name, 'יוני');
+      expect((await me.c.blockedPeople())!.single.name, 'יוני');
       await me.c.unblock(y);
       expect(me.s.snapshot!.friends.single.name, 'יוני');
       expect(me.s.notice?.kind, RealNoticeKind.unblockedReconnected);
       await yoni.c.refresh();
       expect(yoni.s.snapshot!.friends.single.name, 'נתנאל');
+    });
+
+    test('"I am free" is not ended by an older stop that was still owed '
+        '(check of 1.3.7)', () async {
+      await connect();
+      await me.c.enableAutoDriving();
+      await pump(20);
+      // The car disconnected earlier with no network; it's back now.
+      me.driving
+        ..stopping = true
+        ..onOwed = () => server.availability.remove(me.backend.userId);
+      expect(await me.c.startAvailability(AvailabilityMode.free, 30), isTrue);
+      await pump(20);
+      expect(me.driving.watching, isTrue);
+      expect(server.availability[me.backend.userId], isNotNull);
     });
 
     test('stopping availability also ends the trip service', () async {
@@ -1765,12 +1780,12 @@ void main() {
       expect(e164Phone('972521111111'), '+972521111111');
       expect(e164Phone('12'), isNull);
       // Saved differently on another phone (D-132).
-      expect(e164Phone('+972-050-680-2360'), '+972506802360');
-      expect(e164Phone('50-680-2360'), '+972506802360');
+      expect(e164Phone('+972-050-123-4567'), '+972501234567');
+      expect(e164Phone('50-123-4567'), '+972501234567');
       expect(e164Phone('+1 212 555 0100'), '+12125550100');
       // Copied from the dialer, wrapped in direction marks.
-      expect(e164Phone('\u202a+972 50-680-2360\u202c'), '+972506802360');
-      expect(normalizePhone('\u202a050-680-2360\u202c'), '0506802360');
+      expect(e164Phone('\u202a+972 50-123-4567\u202c'), '+972501234567');
+      expect(normalizePhone('\u202a050-123-4567\u202c'), '0501234567');
       // Numbers nobody could ever find are refused.
       expect(normalizePhone('+0501234567'), isNull);
       expect(normalizePhone('123456'), isNull);
@@ -1904,6 +1919,18 @@ void main() {
         expect(me.c.milestoneDue, 1);
         me.c.milestoneSeen(1);
         expect(me.c.milestoneDue, isNull, reason: 'once');
+      },
+    );
+
+    test(
+      'talks the server cleaned up after 90 days still count (86)',
+      () async {
+        await connect();
+        expect(me.c.talkCount, 0);
+        server.oldTalks[me.backend.userId!] = 7;
+        await me.c.refresh();
+        expect(me.c.talkCount, 7);
+        expect(me.c.showJourney, isFalse, reason: 'I did talk, long ago');
       },
     );
 

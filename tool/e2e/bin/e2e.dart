@@ -1875,9 +1875,10 @@ Future<void> main() async {
   await tripBlockedReports();
   await tripEndsSooner();
   await fasterAnswers();
+  await checkFixes();
 
   check(
-    await eve.rpc('schema_version') == 85,
+    await eve.rpc('schema_version') == 86,
     'the server says its version (41)',
   );
 
@@ -5033,6 +5034,222 @@ Future<void> fasterAnswers() async {
   await bg.dispose();
   for (final c in [fa, ...friends]) {
     await c.rpc('clear_availability');
+    await c.dispose();
+  }
+}
+
+/// 86: what the comprehensive check of 1.3.7 found on the server (D-185).
+Future<void> checkFixes() async {
+  final me = await newUser('מתן', 'male');
+  final yam = await newUser('ים', 'female');
+  final zoe = await newUser('זואי', 'female');
+  await befriend(me, yam);
+  await befriend(zoe, yam);
+  await befriend(me, zoe);
+  final bg = SupabaseClient(url, anonKey);
+
+  // 1. A tap on a friend who is on an automatic trip.
+  final trip = await yam.rpc('create_device_token') as String;
+  Future<void> newTrip() async {
+    await bg.rpc('auto_start', params: {'p_token': trip, 'p_minutes': 6});
+    await yam.rpc('ready_now');
+  }
+
+  await newTrip();
+  await free(me); // the app: free first, and at once its own question
+  check(
+    await dbCount(
+          "select count(*) from match_offers where status = 'pending' "
+          "and not direct and '${uid(yam)}' in (user_a, user_b)",
+        ) ==
+        1,
+    'tap on a friend driving: the app made its own question first',
+  );
+  check(
+    await me.rpc('ask_friend', params: {'p_user': uid(yam)}) == 'asked' &&
+        await dbCount(
+              "select count(*) from match_offers where status = 'pending' "
+              "and direct and asked_by = '${uid(me)}' "
+              "and '${uid(yam)}' in (user_a, user_b)",
+            ) ==
+            1,
+    '… and my tap takes its place (it used to say "busy")',
+  );
+  // One unanswered question is still enough for one trip.
+  await dbExec(
+    "update match_offers set status = 'expired' where status = 'pending' "
+    "and '${uid(yam)}' in (user_a, user_b)",
+  );
+  await skipQuietGap();
+  await dbExec(
+    "update availability set missed_at = null where user_id = '${uid(yam)}'",
+  );
+  await free(zoe);
+  check(
+    await zoe.rpc('ask_friend', params: {'p_user': uid(yam)}) != 'asked',
+    'one question she did not answer is still the limit for one trip',
+  );
+  for (final c in [me, yam, zoe]) {
+    await c.rpc('clear_availability');
+  }
+
+  // 2. The widget follows "available to…"; a routine for everyone doesn't.
+  final phone = await me.rpc('create_device_token') as String;
+  final group = await me.rpc('save_circle', params: {
+    'p_id': null,
+    'p_name': 'משפחה',
+    'p_quick': false,
+    'p_members': [uid(yam)],
+  });
+  await me.rpc('set_audience', params: {
+    'p_circles': [group],
+    'p_except': false,
+  });
+  Future<bool> sees(SupabaseClient c) async =>
+      (await rows(c, 'availability')).any((a) => a['user_id'] == uid(me));
+  await bg.rpc('device_start', params: {
+    'p_token': phone,
+    'p_mode': 'free',
+    'p_minutes': 30,
+  });
+  check(
+    await sees(yam) && !await sees(zoe),
+    'the widget: only the group I chose in "available to…" sees me',
+  );
+  await bg.rpc('device_start', params: {
+    'p_token': phone,
+    'p_mode': 'free',
+    'p_minutes': 30,
+    'p_everyone': true,
+  });
+  check(
+    await sees(yam) && await sees(zoe),
+    'a routine marked "everyone": everyone sees me',
+  );
+  await me.rpc('clear_availability');
+
+  // 3. Answer and stop in the same instant: neither fails.
+  var failed = 0;
+  for (var i = 0; i < 12; i++) {
+    await skipQuietGap();
+    await dbExec(
+      "delete from match_offers where '${uid(me)}' in (user_a, user_b); "
+      "delete from pair_snoozes",
+    );
+    await free(zoe);
+    await free(me);
+    final open = await dbScalar(
+      "select id from match_offers where status = 'pending' "
+      "and '${uid(me)}' in (user_a, user_b) limit 1",
+    );
+    if (open.isEmpty) continue;
+    Future<void> quiet(Future<dynamic> f) async {
+      try {
+        await f;
+      } on PostgrestException {
+        failed++;
+      }
+    }
+
+    await Future.wait([
+      quiet(me.rpc('answer_offer', params: {'p_offer': open, 'p_accept': true})),
+      quiet(zoe.rpc('clear_availability')),
+      quiet(zoe.rpc('answer_offer', params: {'p_offer': open, 'p_accept': true})),
+      quiet(me.rpc('set_availability', params: {
+        'p_mode': 'free',
+        'p_minutes': 30,
+      })),
+    ]);
+  }
+  check(failed == 0, 'answers and stops at the same instant never fail ($failed)');
+  await dbExec("delete from match_offers where '${uid(me)}' in (user_a, user_b)");
+  await me.rpc('clear_availability');
+  await zoe.rpc('clear_availability');
+
+  // 4. The 🔥 number survives the cleanup of old talks.
+  await dbExec(
+    'insert into match_offers (user_a, user_b, status, expires_at, '
+    'created_at, accepted_at, talked, a_response, b_response) '
+    "select least('${uid(me)}'::uuid, '${uid(yam)}'::uuid), "
+    "greatest('${uid(me)}'::uuid, '${uid(yam)}'::uuid), 'accepted', "
+    "now() - make_interval(days => d), now() - make_interval(days => d), "
+    "now() - make_interval(days => d), true, 'accept', 'accept' "
+    'from generate_series(95, 100) d',
+  );
+  Future<(int, int)> talks(SupabaseClient c) async {
+    final snap = Map<String, dynamic>.from(await c.rpc('app_refresh') as Map);
+    return ((snap['talks'] as List).length, snap['old_talks'] as int);
+  }
+
+  check(await talks(me) == (6, 0), '6 talks, long ago');
+  await dbExec('select nightly_cleanup()');
+  await dbExec('select nightly_cleanup()');
+  check(
+    await talks(me) == (1, 5) && await talks(yam) == (1, 5),
+    'after the nightly cleanup: still 6 for both (1 kept + 5 counted)',
+  );
+  check(
+    (await rows(zoe, 'talk_counts')).isEmpty,
+    'nobody else reads my number of talks',
+  );
+
+  // 5. The owner's code: a new account doesn't bring new tries.
+  final guess = await newUser('סקרן', 'male');
+  final guessId = uid(guess);
+  await guess.rpc('claim_owner', params: {'p_code': 'wrong'});
+  await guess.rpc('delete_my_account');
+  check(
+    await dbCount(
+          "select count(*) from owner_claims where user_id = '$guessId'",
+        ) ==
+        1,
+    'deleting the account keeps the count of tries',
+  );
+  Future<String> claim(SupabaseClient c) async {
+    try {
+      return '${await c.rpc('claim_owner', params: {'p_code': 'wrong'})}';
+    } on PostgrestException catch (e) {
+      return e.message;
+    }
+  }
+
+  check(await claim(guess) == 'no_profile', '… and it can no longer try');
+
+  // 6. Added from contacts, not approved yet: a link is the approval.
+  for (final theirs in [true, false]) {
+    final a = await newUser('אדם', 'male');
+    final b = await newUser('בר', 'female');
+    await befriend(a, b);
+    await dbExec(
+      "update connections set pending_for = '${uid(b)}' "
+      "where user_a = least('${uid(a)}'::uuid, '${uid(b)}'::uuid) "
+      "and user_b = greatest('${uid(a)}'::uuid, '${uid(b)}'::uuid)",
+    );
+    final (from, to) = theirs ? (b, a) : (a, b);
+    final link = List<Map<String, dynamic>>.from(
+      await from.rpc('create_invitation') as List,
+    ).first['token'];
+    final seen = List<Map<String, dynamic>>.from(
+      await to.rpc('get_invitation', params: {'p_token': link}) as List,
+    ).first['status'];
+    final said = await to.rpc('accept_invitation', params: {'p_token': link});
+    check(
+      seen == 'valid' &&
+          said == 'accepted' &&
+          await dbCount(
+                "select count(*) from connections where pending_for = '${uid(b)}'",
+              ) ==
+              0 &&
+          await to.rpc('accept_invitation', params: {'p_token': link}) ==
+              'already_connected',
+      'a link ${theirs ? 'from' : 'opened by'} the one who had to approve: '
+      'approved',
+    );
+    await a.dispose();
+    await b.dispose();
+  }
+  await bg.dispose();
+  for (final c in [me, yam, zoe, guess]) {
     await c.dispose();
   }
 }

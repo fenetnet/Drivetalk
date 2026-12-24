@@ -74,4 +74,18 @@ class TripRulesTest {
         assertFalse("can't tell: no change", car.gone(null))
         assertTrue(car.gone(false))
     }
+
+    @Test fun `slow traffic - two still readings with driving between them are not a stop`() {
+        val slow = Reading(vehicle = 60, onFoot = 5, still = 35)
+        val first = TripRules.duringTrip(standing, 10 * min, 0, 0L, byCarBluetooth = false)
+        val between = TripRules.duringTrip(slow, 13 * min, first.walkSamples, first.stillSince, byCarBluetooth = false)
+        assertEquals(0L, between.stillSince)
+        assertNull(TripRules.duringTrip(standing, 17 * min, 0, between.stillSince, byCarBluetooth = false).end)
+    }
+
+    @Test fun `the name after a Hebrew letter gets a hyphen only when it needs one`() {
+        assertEquals("יש לי זמן ל-Dani", "יש לי זמן ל{name}".named("Dani"))
+        assertEquals("יש לי זמן לדני", "יש לי זמן ל{name}".named("דני"))
+        assertEquals("X is free", "{name} is free".named("X"))
+    }
 }

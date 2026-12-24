@@ -387,6 +387,7 @@ class RealSnapshot {
     this.circles = const [],
     this.lastTalk = const {},
     this.talks = const [],
+    this.oldTalks = 0,
     this.intents = const {},
     this.ratings = const {},
     this.hidden = false,
@@ -473,6 +474,12 @@ class RealSnapshot {
   /// Every talk (both said yes): friend id and when — newest first.
   final List<(String, DateTime)> talks;
 
+  /// Older talks the server only counts (cleaned up after 90 days).
+  final int oldTalks;
+
+  /// All my talks so far (🔥, milestones).
+  int get talkCount => talks.length + oldTalks;
+
   /// This week's talks (last 7 days): (talks, different friends).
   (int, int) weekAt(DateTime now) {
     final since = now.subtract(const Duration(days: 7));
@@ -513,6 +520,7 @@ class RealSnapshot {
     circles: circles,
     lastTalk: lastTalk,
     talks: talks,
+    oldTalks: oldTalks,
     intents: intents,
     ratings: ratings,
     hidden: hidden,

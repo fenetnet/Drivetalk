@@ -249,6 +249,10 @@ class MemoryServer {
 
   /// Minutes of quiet at a trip's start, per person (default 5).
   final Map<String, int> tripQuiet = {};
+  final Map<String, DateTime> lastAutoAt = {};
+
+  /// Talks cleaned up after 90 days: only counted (server 86).
+  final Map<String, int> oldTalks = {};
 
   /// Would [user] say yes to [from] by themselves right now?
   bool autoYesFor(String user, String from) {
@@ -261,6 +265,10 @@ class MemoryServer {
         ratingOf(user, from) >= (autoYesMin[user] ?? 3) &&
         phones[user] != null &&
         connected(user, from) &&
+        !awaitsApproval(user, from) &&
+        // "Not this friend for now", chosen by hand.
+        !(chosenSnoozes.contains('$user|$from') &&
+            (snoozes['$user|$from']?.isAfter(now()) ?? false)) &&
         !blockedBetween(user, from) &&
         !_inCall(user) &&
         !_onPhone(user) &&
@@ -627,8 +635,9 @@ class MemoryServer {
       bool quickInWindow(String u, DateTime from) => offers.values.any(
         (o) => o.quick && (o.a == u || o.b == u) && !o.createdAt.isBefore(from),
       );
+      final bothAuto = autoYesFor(user, other) && autoYesFor(other, user);
       final quick =
-          (autoYesFor(user, other) && autoYesFor(other, user)) ||
+          bothAuto ||
           mutualQuick(other) &&
               !offers.values.any(
                 (o) =>
@@ -665,6 +674,8 @@ class MemoryServer {
           ..status = OfferStatus.accepted
           ..aAccepted = true
           ..bAccepted = true
+          // ⚡ on both sides: no 5 seconds (owner, 2026-11-04).
+          ..noWait = bothAuto
           ..acceptedAt = since;
         _accepted(offers[id]!);
       } else {
@@ -749,7 +760,7 @@ class MemoryServer {
     if (user == o.b) o.seenB ??= now();
     if (o.seenA != null && o.seenB != null) {
       final last = o.seenA!.isAfter(o.seenB!) ? o.seenA! : o.seenB!;
-      o.notBefore = last.add(const Duration(seconds: 5));
+      o.notBefore = o.noWait ? last : last.add(const Duration(seconds: 5));
     }
     o.updatedAt = now();
     _changed();
@@ -798,6 +809,11 @@ class MemoryServer {
         autoSet.contains(me) &&
         now().difference(cur.startedAt) < const Duration(minutes: 170);
     if (!renewing && inQuietHours(me)) return 'quiet_hours';
+    // The same trip seen again within 10 minutes: no new quiet minutes.
+    final recent =
+        now().difference(lastAutoAt[me] ?? DateTime(2000)) <
+        const Duration(minutes: 10);
+    lastAutoAt[me] = now();
     final start = renewing ? cur.startedAt : now();
     var until = now().add(Duration(minutes: minutes.clamp(15, 180)));
     final cap = start.add(const Duration(hours: 3));
@@ -814,7 +830,7 @@ class MemoryServer {
       missedAt: renewing ? cur.missedAt : null,
       quietUntil: renewing
           ? cur.quietUntil
-          : now().add(Duration(minutes: tripQuiet[me] ?? 5)),
+          : now().add(Duration(minutes: recent ? 0 : tripQuiet[me] ?? 5)),
     );
     autoSet.add(me);
     _createOffersFor(me);
@@ -893,6 +909,8 @@ class _Offer {
   String? caller;
   DateTime? acceptedAt;
   DateTime? notBefore;
+  bool noWait = false;
+  String? askedBy;
   String? laterFrom;
   DateTime? seenA;
   DateTime? seenB;
@@ -1158,6 +1176,7 @@ class MemoryRealBackend implements RealBackend {
               (o.a == me || o.b == me))
             (o.a == me ? o.b : o.a, o.updatedAt),
       ],
+      oldTalks: server.oldTalks[me] ?? 0,
       lastTalk: {
         for (final o
             in server.offers.values.toList()
@@ -1572,7 +1591,12 @@ class MemoryRealBackend implements RealBackend {
     if (o.status == OfferStatus.cancelled) {
       return const CallStart(CallStartState.cancelled);
     }
-    if (o.status != OfferStatus.accepted ||
+    // The other side already gave up, or it was agreed long ago.
+    if ((o.a == me ? o.endedB : o.endedA) ||
+        o.status != OfferStatus.accepted ||
+        (o.acceptedAt != null &&
+            server.now().difference(o.acceptedAt!) >
+                const Duration(minutes: 30)) ||
         server.blockedBetween(o.a, o.b) ||
         !server.connected(o.a, o.b)) {
       return const CallStart(CallStartState.gone);
@@ -2166,6 +2190,13 @@ class MemoryRealBackend implements RealBackend {
   Future<String> askFriend(String userId) async {
     final me = _uid;
     final now = server.now();
+    // At most 10 taps an hour (only mine count).
+    final taps = server.offers.values.where(
+      (o) =>
+          o.askedBy == me &&
+          now.difference(o.createdAt) < const Duration(hours: 1),
+    );
+    if (taps.length >= 10) return 'rate_limited';
     // I'm clearly here (D-148), and the app's own unanswered question
     // between us gives way to my tap (D-147).
     server.clearMissed(me);
@@ -2213,6 +2244,7 @@ class MemoryRealBackend implements RealBackend {
             expiresAt: until,
           )
           ..direct = true
+          ..askedBy = me
           ..lastTalk = server._lastTalk(me, userId)
           ..sharedUntil = server._sharedUntil(me, userId);
     if (me == pair[0]) {

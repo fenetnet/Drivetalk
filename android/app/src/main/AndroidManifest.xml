@@ -107,7 +107,7 @@
         </receiver>
         <!-- "Who's free now" on the home screen (D-133). -->
         <receiver android:name=".FreeFriendsWidget" android:exported="false"
-            android:label="DriveBond — מי פנוי">
+            android:label="@string/widget_friends_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>

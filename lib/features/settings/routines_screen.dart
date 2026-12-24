@@ -76,6 +76,7 @@ class RoutinesScreen extends ConsumerWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (d) => AlertDialog(
+                        scrollable: true,
                         content: Text(l.routineDeleteConfirm),
                         actions: [
                           TextButton(

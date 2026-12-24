@@ -119,7 +119,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
         0,
@@ -215,8 +215,8 @@ class RealPeopleScreen extends ConsumerWidget {
               final a? when a.isActiveAt(now) => StatusLine(
                 icon: modeIcon(a.mode),
                 text: a.auto
-                    ? modeLabel(l, a.mode)
-                    : '${modeLabel(l, a.mode)} · '
+                    ? friendModeLabel(l, a.mode, f.gender)
+                    : '${friendModeLabel(l, a.mode, f.gender)} · '
                           '${l.timeLeftMinutes(a.minutesLeftAt(now))}',
                 color: AppColors.sageDark,
               ),
@@ -324,6 +324,8 @@ class RealPeopleScreen extends ConsumerWidget {
               );
             }
             final people = snap.data ?? const <ContactMatch>[];
+            // Null = the list didn't arrive (never "nobody").
+            final empty = snap.data == null ? l.loadFailed : l.removedEmpty;
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
@@ -336,7 +338,7 @@ class RealPeopleScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    people.isEmpty ? l.removedEmpty : l.removedBody,
+                    people.isEmpty ? empty : l.removedBody,
                     style: const TextStyle(color: AppColors.inkSoft),
                   ),
                   const SizedBox(height: 8),

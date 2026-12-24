@@ -7,17 +7,26 @@ import android.content.Intent
 
 /**
  * The car's Bluetooth connected / disconnected → trip started / ended (only
- * the cars the user picked, and only with automatic availability turned on).
+ * the cars the user picked). A trip starts only with automatic availability
+ * turned on; "disconnected = not available" counts either way.
  */
 class CarBluetoothReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = DrivingStore(context)
         val cars = store.carAddresses
-        if (!store.enabled || cars.isEmpty()) return
+        if (cars.isEmpty()) return
         @Suppress("DEPRECATION")
         val device: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         val address = try { device?.address } catch (e: SecurityException) { null }
         if (address == null || cars.none { it.equals(address, ignoreCase = true) }) return
+        // A car's second, low-energy link comes and goes by itself while the
+        // sound stays connected (Android 13+ says which one this is).
+        val type = try { device?.type } catch (e: SecurityException) { 0 }
+        if (intent.getIntExtra("android.bluetooth.device.extra.TRANSPORT", 0) == BluetoothDevice.TRANSPORT_LE &&
+            type != BluetoothDevice.DEVICE_TYPE_LE
+        ) {
+            return
+        }
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
                 store.carOffAt = 0L

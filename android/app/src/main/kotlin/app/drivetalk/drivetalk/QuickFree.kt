@@ -40,6 +40,7 @@ object QuickFree {
             return
         }
         val wasFree = store.freeNow
+        val asked = System.currentTimeMillis()
         // Show the new state right away; the server call follows.
         store.availableUntil = if (wasFree) 0L else System.currentTimeMillis() + MINUTES * 60_000L
         store.endWithTrip = false
@@ -57,6 +58,9 @@ object QuickFree {
                 if (!ok) {
                     store.availableUntil = 0L
                     DrivingService.quietEnd(app)
+                } else if (store.carOffAt >= asked) {
+                    // The car disconnected while this was on its way.
+                    StopNow.send(app, StopNow.What.ALL)
                 }
             }
             DrivingEvents.send("quick")
@@ -135,7 +139,7 @@ class QuickWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_TOGGLE) {
             val pending = goAsync()
-            QuickFree.toggle(context) { pending.finish() }
+            QuickFree.toggle(context, DrivingReceiver.finishOnce(pending))
         }
     }
 }

@@ -53,13 +53,17 @@ class RealFirstRunScreen extends ConsumerWidget {
       FirstRunStep.photo => MomentLayout(
         top: Column(
           children: [
-            GestureDetector(
-              onTap: me == null || s.busy
-                  ? null
-                  : () => _pickPhoto(context, ref, me.photoVersion > 0),
-              child: (me?.photoVersion ?? 0) > 0
-                  ? PersonAvatar(person: me!.toPerson(), size: 120)
-                  : icon(Icons.add_a_photo_rounded),
+            Semantics(
+              button: true,
+              label: l.firstRunPhotoGo,
+              child: GestureDetector(
+                onTap: me == null || s.busy
+                    ? null
+                    : () => _pickPhoto(context, ref, me.photoVersion > 0),
+                child: (me?.photoVersion ?? 0) > 0
+                    ? PersonAvatar(person: me!.toPerson(), size: 120)
+                    : icon(Icons.add_a_photo_rounded),
+              ),
             ),
             const SizedBox(height: 32),
             texts(l.firstRunPhotoTitle, l.firstRunPhotoBody),
@@ -100,6 +104,7 @@ class RealFirstRunScreen extends ConsumerWidget {
         ],
       ),
       FirstRunStep.result when c.contactMatches.isNotEmpty => MomentLayout(
+        fit: false,
         top: Column(
           children: [
             MomentText(l.contactsPickTitle, size: 28),
@@ -259,22 +264,42 @@ class _RoutineStepState extends ConsumerState<_RoutineStep> {
       child: Row(
         children: [
           Expanded(
-            child: FilterChip(
-              // A clear box to tick (not a plain row).
-              avatar: Icon(
-                on
-                    ? Icons.check_box_rounded
-                    : Icons.check_box_outline_blank_rounded,
-                color: AppColors.terracotta,
+            // A clear box to tick, with the whole text (a chip cuts it).
+            child: Semantics(
+              checked: on,
+              child: Material(
+                color: on ? AppColors.blush : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: on ? AppColors.terracotta : const Color(0xFFCAD5E2),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: toggle,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Icon(
+                          on
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded,
+                          color: AppColors.terracotta,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: const TextStyle(fontSize: 17),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              showCheckmark: false,
-              label: SizedBox(
-                width: double.infinity,
-                child: Text(label, style: const TextStyle(fontSize: 17)),
-              ),
-              selected: on,
-              onSelected: (_) => toggle(),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
             ),
           ),
           IconButton(
@@ -287,6 +312,7 @@ class _RoutineStepState extends ConsumerState<_RoutineStep> {
       ),
     );
     return MomentLayout(
+      fit: false,
       top: Column(
         children: [
           Container(
@@ -389,6 +415,7 @@ class _CarStepState extends ConsumerState<_CarStep> {
     final busy = ref.watch(realProvider.select((s) => s.busy));
     final devices = _devices;
     return MomentLayout(
+      fit: false,
       top: Column(
         children: [
           Container(

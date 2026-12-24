@@ -531,7 +531,7 @@ void main() {
       await c.phonePermissions(); // the phone's driving support, loaded
     });
     await _show(t, me, const RealSettingsScreen());
-    final line = find.text('ו, ש: 22:00–07:00');
+    final line = find.text('ו, ש: מ-22:00 עד 07:00');
     await t.scrollUntilVisible(line, 200);
     expect(line, findsOneWidget);
     expect(t.takeException(), isNull);

@@ -217,7 +217,7 @@ object DrivingNotifications {
                     },
                     "{name}",
                 )
-                    .replace("{name}", offer.name),
+                    .named(offer.name),
             )
             .setContentText(store.text(if (quick) "quickBody" else "offerBody", ""))
             .setAutoCancel(true)
@@ -362,7 +362,7 @@ object DrivingNotifications {
         val req = 300 + (offerId.hashCode() and 0xffff)
         val b = builder(context, if (ring) CHANNEL_TALK else CHANNEL_OFFERS)
             .setSmallIcon(R.drawable.ic_stat_drivetalk)
-            .setContentTitle(store.text(key, "{name}").replace("{name}", name))
+            .setContentTitle(store.text(key, "{name}").named(name))
             .setAutoCancel(true)
             .setContentIntent(openApp(context, req, offerId, accept = accept))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(3 * 60_000L)
@@ -391,7 +391,7 @@ object DrivingNotifications {
             putExtra(MainActivity.EXTRA_ASK, friendId)
         }
         val talk = PendingIntent.getActivity(context, req, talkIntent, flags())
-        val title = store.text("tripTitle", "{name}").replace("{name}", name)
+        val title = store.text("tripTitle", "{name}").named(name)
         val b = builder(context, CHANNEL_TRIP)
             .setSmallIcon(R.drawable.ic_stat_drivetalk)
             .setContentTitle(title)
@@ -478,7 +478,7 @@ object DrivingNotifications {
         }
         val b = builder(context, CHANNEL_NEWS)
             .setSmallIcon(R.drawable.ic_stat_drivetalk)
-            .setContentTitle(store.text(key, "{name}").replace("{name}", shown))
+            .setContentTitle(store.text(key, "{name}").named(shown))
             .setContentText(store.text("missedBody", ""))
             .setAutoCancel(true)
             .setContentIntent(openApp(context, 296))

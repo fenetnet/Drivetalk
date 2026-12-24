@@ -252,8 +252,9 @@ class DrivingService : Service() {
     }
 
     private fun begin(callStart: Boolean) {
-        // Free again: an older "stop" still waiting for a network is void.
-        StopNow.clear(this)
+        // Free again: an older "stop" still waiting for a network is void
+        // ("everything" is still sent before a trip: renewTrip).
+        if (!callStart || DrivingStore(this).stopOwed != StopNow.What.ALL.name) StopNow.clear(this)
         if (callStart && tripAt == 0L) tripAt = System.currentTimeMillis()
         if (running) {
             // Already watching (e.g. manual → a trip started): just update.
@@ -294,11 +295,13 @@ class DrivingService : Service() {
     private fun renewTrip(new: Boolean = true) {
         val store = DrivingStore(this)
         io.execute {
+            // First what's still owed from before (then the trip counts).
+            if (store.stopOwed == StopNow.What.ALL.name) StopNow.deliver(applicationContext)
             val api = DrivingApi(store)
             val r = api.start(new)
             // Quiet hours (also when they begin mid-trip): the server didn't
             // mark me free, so don't claim "available while driving".
-            if (r == "available" && !store.inVehicle) {
+            if ((r == "available" || r == null) && !store.inVehicle) {
                 // The trip ended while this was on its way: take it back.
                 StopNow.send(this, StopNow.What.TRIP)
             } else if (r == "bad_token" || r == "quiet_hours") {
@@ -310,7 +313,11 @@ class DrivingService : Service() {
         }
     }
 
-    private val carWatch = TripRules.CarWatch()
+    /** A trip by the car's Bluetooth: it was connected, also if the service began later. */
+    private val carWatch by lazy {
+        val store = DrivingStore(this)
+        TripRules.CarWatch(seen = store.inVehicle && store.tripByBluetooth)
+    }
 
     /** Ticks of [poll]; with push working, offers are fetched every 3rd. */
     private var ticks = 0
@@ -430,7 +437,7 @@ class DrivingService : Service() {
                     }
                     // Said once: in the background "yes" can't be heard, so
                     // repeating it only nags (D-115); the notification stays.
-                    speak(text.replace("{name}", o.name))
+                    speak(text.named(o.name))
                 }
             }
             if (offers.isNotEmpty()) callsUntil = System.currentTimeMillis() + 3 * 60_000L
@@ -446,7 +453,7 @@ class DrivingService : Service() {
                 }
                 if (store.markShown("call:${c.id}")) {
                     DrivingNotifications.showCall(ctx, c.id, c.name, c.iCall)
-                    if (c.iCall) speak(store.text("voiceYouCall", "{name}").replace("{name}", c.name))
+                    if (c.iCall) speak(store.text("voiceYouCall", "{name}").named(c.name))
                 }
             }
             // An offer that's gone (cancelled / answered / timed out): remove it.

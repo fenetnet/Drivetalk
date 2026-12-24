@@ -134,9 +134,10 @@ class AudienceChip extends ConsumerWidget {
       borderRadius: BorderRadius.circular(18),
       onTap: () => openAudienceSheet(context, ref),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: onDark ? Colors.white.withValues(alpha: 0.16) : Colors.white,
+          color: onDark ? Colors.white.withValues(alpha: 0.11) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: onDark ? null : Border.all(color: const Color(0xFFDCE3EE)),
         ),
@@ -200,64 +201,75 @@ Future<void> openAudienceSheet(BuildContext context, WidgetRef ref) async {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  l.audienceTitle,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  segments: [
-                    ButtonSegment(value: false, label: Text(l.audienceOnlyTab)),
-                    ButtonSegment(
-                      value: true,
-                      label: Text(l.audienceExceptTab),
-                    ),
-                  ],
-                  selected: {except},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (v) => setState(() => except = v.first),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  except ? l.audienceExceptNote : l.audienceOnlyNote,
-                  style: const TextStyle(color: AppColors.inkSoft),
-                ),
-                const SizedBox(height: 4),
-                if (circles.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(l.audienceNoGroups),
-                  )
-                else
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
+                // Everything scrolls (large text, many groups); "save" stays.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final g in circles)
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: picked.contains(g.id),
-                            title: Text(
-                              g.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                        Text(
+                          l.audienceTitle,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        // (Its two halves can't grow with very large text.)
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: SegmentedButton<bool>(
+                            segments: [
+                              ButtonSegment(
+                                value: false,
+                                label: Text(l.audienceOnlyTab),
+                              ),
+                              ButtonSegment(
+                                value: true,
+                                label: Text(l.audienceExceptTab),
+                              ),
+                            ],
+                            selected: {except},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (v) =>
+                                setState(() => except = v.first),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          except ? l.audienceExceptNote : l.audienceOnlyNote,
+                          style: const TextStyle(color: AppColors.inkSoft),
+                        ),
+                        const SizedBox(height: 4),
+                        if (circles.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Text(l.audienceNoGroups),
+                          )
+                        else
+                          for (final g in circles)
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: picked.contains(g.id),
+                              title: Text(
+                                g.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                l.audienceMembers(g.memberIds.length),
+                              ),
+                              onChanged: (v) => setState(
+                                () => v == true
+                                    ? picked.add(g.id)
+                                    : picked.remove(g.id),
                               ),
                             ),
-                            subtitle: Text(
-                              l.audienceMembers(g.memberIds.length),
-                            ),
-                            onChanged: (v) => setState(
-                              () => v == true
-                                  ? picked.add(g.id)
-                                  : picked.remove(g.id),
-                            ),
-                          ),
                       ],
                     ),
                   ),
+                ),
                 const SizedBox(height: 12),
                 PrimaryPill(
                   label: l.save,
@@ -456,12 +468,13 @@ class MyFreeCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(18),
                           onTap: () => openTimeSheet(context, ref, mine),
                           child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
+                              color: Colors.white.withValues(alpha: 0.11),
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Row(

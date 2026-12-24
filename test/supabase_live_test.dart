@@ -181,7 +181,7 @@ void main() {
     await y.block(meProfile);
     await m.refresh();
     expect(me.read(realProvider).snapshot!.friends, isEmpty);
-    expect((await y.blockedPeople()).single.name, 'נתנאל');
+    expect((await y.blockedPeople())!.single.name, 'נתנאל');
     await y.unblock(meProfile);
     await m.refresh();
     expect(me.read(realProvider).snapshot!.friends.single.name, 'יוני');

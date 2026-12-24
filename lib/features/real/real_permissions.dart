@@ -196,6 +196,7 @@ class _PermissionsStepState extends ConsumerState<PermissionsStep> {
     final done =
         widget.onDone ?? () => c.firstRunNext(from: FirstRunStep.permissions);
     return MomentLayout(
+      fit: false,
       top: Column(
         children: [
           MomentText(l.permsTitle, size: 28),

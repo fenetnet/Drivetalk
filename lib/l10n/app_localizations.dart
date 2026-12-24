@@ -1181,7 +1181,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunFound.
   ///
   /// In he, this message translates to:
-  /// **'{count, plural, =1{מצאנו אדם אחד מאנשי הקשר} other{מצאנו {count} אנשים מאנשי הקשר}}'**
+  /// **'{count, plural, =1{כבר יש לך כאן חבר אחד} other{כבר יש לך כאן {count} חברים}}'**
   String firstRunFound(int count);
 
   /// No description provided for @firstRunNoneTitle.
@@ -1375,6 +1375,12 @@ abstract class AppLocalizations {
   /// In he, this message translates to:
   /// **'אין חיבור לאינטרנט. ננסה שוב לבד.'**
   String get realErrorOffline;
+
+  /// No description provided for @realErrorOfflineAction.
+  ///
+  /// In he, this message translates to:
+  /// **'לא בוצע, כי אין חיבור לאינטרנט. כדאי לנסות שוב כשיש חיבור.'**
+  String get realErrorOfflineAction;
 
   /// No description provided for @realErrorGeneric.
   ///
@@ -2411,7 +2417,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunRoutineBody.
   ///
   /// In he, this message translates to:
-  /// **'מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר לשנות הכול גם בהגדרות ← השגרה שלי.'**
+  /// **'מסמנים שעה אחת או יותר. בימים א׳–ה׳, בשעה הזו, נסמן שיש לך זמן — לחצי שעה. את השעה משנים בלחיצה על העיפרון, ואפשר להוסיף ולמחוק גם בהגדרות ← השגרה שלי.'**
   String get firstRunRoutineBody;
 
   /// No description provided for @firstRunRoutineMorning.
@@ -3119,7 +3125,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHideInCallHint.
   ///
   /// In he, this message translates to:
-  /// **'בזמן שיחה החברים לא יראו שאתה זמין.'**
+  /// **'בזמן שיחה החברים לא יראו שיש לך זמן.'**
   String get settingsHideInCallHint;
 
   /// No description provided for @settingsVoiceAlerts.
@@ -3875,8 +3881,8 @@ abstract class AppLocalizations {
   /// No description provided for @friendsSeeMeFree.
   ///
   /// In he, this message translates to:
-  /// **'חברים רואים: פנוי · {mode} · {left}'**
-  String friendsSeeMeFree(String mode, String left);
+  /// **'חברים רואים: {status}'**
+  String friendsSeeMeFree(String status);
 
   /// No description provided for @friendsSeeMeInCall.
   ///
@@ -4145,7 +4151,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutFeedbackBody.
   ///
   /// In he, this message translates to:
-  /// **'האפליקציה עדיין בבדיקה. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.'**
+  /// **'האפליקציה ממשיכה להשתפר. כל הערה עוזרת: מה אהבתם, מה בלבל, ומה לא עבד.'**
   String get aboutFeedbackBody;
 
   /// Me, first in the row of free people on home
@@ -4163,7 +4169,7 @@ abstract class AppLocalizations {
   /// No description provided for @quietRangeLine.
   ///
   /// In he, this message translates to:
-  /// **'{days}: {from}–{to}'**
+  /// **'{days}: מ-{from} עד {to}'**
   String quietRangeLine(String days, String from, String to);
 
   /// No description provided for @quietScreenBody.
@@ -4724,6 +4730,12 @@ abstract class AppLocalizations {
   /// **'פנוי'**
   String get modeFreeShort;
 
+  /// No description provided for @modeFreeOf.
+  ///
+  /// In he, this message translates to:
+  /// **'{gender, select, female{פנויה} male{פנוי} other{יש זמן}}'**
+  String modeFreeOf(String gender);
+
   /// No description provided for @startDriving.
   ///
   /// In he, this message translates to:
@@ -4993,6 +5005,24 @@ abstract class AppLocalizations {
   /// In he, this message translates to:
   /// **'אפשר לסמן כמה רכבים, למשל רכב פרטי ורכב עבודה.'**
   String get realCarPickHint;
+
+  /// No description provided for @realCarBluetoothOff.
+  ///
+  /// In he, this message translates to:
+  /// **'לא מצאנו כרגע מכשירי בלוטות׳. כדאי להדליק את הבלוטות׳ בטלפון ולנסות שוב. הרכבים שנבחרו נשמרו.'**
+  String get realCarBluetoothOff;
+
+  /// No description provided for @realCarNotHere.
+  ///
+  /// In he, this message translates to:
+  /// **'לא מחובר לטלפון כרגע'**
+  String get realCarNotHere;
+
+  /// No description provided for @loadFailed.
+  ///
+  /// In he, this message translates to:
+  /// **'לא הצלחנו לטעון. כדאי לנסות שוב כשיש חיבור לאינטרנט.'**
+  String get loadFailed;
 
   /// No description provided for @realCarSave.
   ///

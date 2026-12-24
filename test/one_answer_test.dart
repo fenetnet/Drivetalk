@@ -41,7 +41,7 @@ void main() {
       'auto_yes': {'on': true, 'min': 3},
       'usual': null,
     });
-    expect(parts, hasLength(17));
+    expect(parts, hasLength(18));
     expect(parts[0].single['id'], 'me');
     expect(parts[1].single['user_id'], 'yoni');
     expect((parts[5].single['circle_members'] as List).single, {
@@ -72,7 +72,8 @@ void main() {
 
   test('no status from the server: an empty part, as before', () {
     final parts = SupabaseRealBackend.oneAnswerParts({});
-    expect(parts, hasLength(17));
-    expect(parts.every((p) => p.isEmpty), isTrue);
+    expect(parts, hasLength(18));
+    expect(parts.take(17).every((p) => p.isEmpty), isTrue);
+    expect(parts[17].single['n'], 0, reason: 'a server from before 86');
   });
 }

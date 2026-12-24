@@ -19,6 +19,7 @@ object StopNow {
     enum class What { TRIP, ALL }
 
     private const val JOB_ID = 7301
+    private const val MAX_AGE_MS = 3 * 60 * 60_000L
     private val WAITS_MS = longArrayOf(0L, 2_000L, 5_000L, 10_000L)
 
     /** [done] runs once it was sent, or after the last quick try. */
@@ -26,7 +27,7 @@ object StopNow {
         val app = context.applicationContext
         val store = DrivingStore(app)
         // Never replace "everything" by "only the trip".
-        store.stopOwed = if (store.stopOwed == What.ALL.name) What.ALL.name else what.name
+        store.owe(if (store.stopOwed == What.ALL.name) What.ALL.name else what.name)
         schedule(app)
         Thread {
             try {
@@ -63,13 +64,22 @@ object StopNow {
     /** One try. True when nothing is owed any more. Never on the main thread. */
     fun deliver(app: Context): Boolean {
         val store = DrivingStore(app)
+        val number = store.stopNumber
         val owed = store.stopOwed
         if (owed.isEmpty()) return true
+        // Free time never lasts longer than this: nothing left to stop, and
+        // an old "stop" must not end something newer.
+        if (System.currentTimeMillis() - store.stopOwedAt > MAX_AGE_MS) {
+            clear(app)
+            return true
+        }
         val api = DrivingApi(store, quick = true)
         val answer = if (owed == What.ALL.name) api.stopAll() else api.stop()
-        if (answer == null) return false
-        // (Free again meanwhile: that newer start already cleared it.)
-        if (store.stopOwed == owed) clear(app)
+        // An old token (another phone took over): not done — sent again once
+        // the app got a new one.
+        if (answer == null || answer == "bad_token") return false
+        // (Free again, or a newer stop, meanwhile: not this one's to clear.)
+        if (store.stopNumber == number) clear(app)
         // The open app shows it at once.
         DrivingEvents.send("stopped")
         return true
@@ -93,6 +103,8 @@ object StopNow {
                 JobInfo.Builder(JOB_ID, ComponentName(app, StopJob::class.java))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setMinimumLatency(20_000L)
+                    // Also after the phone was restarted.
+                    .setPersisted(true)
                     .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_LINEAR)
                     .build(),
             )

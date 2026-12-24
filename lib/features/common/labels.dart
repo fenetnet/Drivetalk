@@ -50,6 +50,10 @@ String modeLabel(AppLocalizations l, AvailabilityMode m) => switch (m) {
   _ => l.modeFreeShort,
 };
 
+/// The same about a friend, by how they asked to be addressed.
+String friendModeLabel(AppLocalizations l, AvailabilityMode m, Gender g) =>
+    m == AvailabilityMode.driving ? l.modeDriving : l.modeFreeOf(genderKey(g));
+
 IconData modeIcon(AvailabilityMode m) => switch (m) {
   AvailabilityMode.driving => Icons.directions_car_rounded,
   _ => Icons.local_cafe_rounded,

@@ -371,6 +371,7 @@ class RealSettingsScreen extends ConsumerWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (d) => AlertDialog(
+                        scrollable: true,
                         content: Text(l.realStartOverConfirm),
                         actions: [
                           TextButton(
@@ -439,6 +440,7 @@ class RealSettingsScreen extends ConsumerWidget {
           }
 
           return AlertDialog(
+            scrollable: true,
             title: Text(l.adminTitle),
             content: TextField(
               controller: code,
@@ -477,9 +479,9 @@ class RealSettingsScreen extends ConsumerWidget {
     final picked = await showDialog<int>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.bolt_rounded, color: instantGold, size: 32),
         title: Text(l.autoYesTitle),
-        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -520,9 +522,19 @@ class RealSettingsScreen extends ConsumerWidget {
   Future<void> _pickCar(BuildContext context, WidgetRef ref) async {
     final l = context.l10n;
     final c = ref.read(realProvider.notifier);
-    final devices = await c.carCandidates();
+    final found = await c.carCandidates();
     if (!context.mounted) return;
-    final chosen = {...ref.read(realProvider).driving.carAddresses};
+    final driving = ref.read(realProvider).driving;
+    final chosen = {...driving.carAddresses};
+    // A chosen car that isn't in the list now (Bluetooth off, no
+    // permission, unpaired) stays chosen until I untick it myself.
+    final names = driving.carName.split(', ');
+    final named = names.length == driving.carAddresses.length;
+    final devices = [
+      ...found,
+      for (final (i, a) in driving.carAddresses.indexed)
+        if (!found.any((d) => d.$2 == a)) (named ? names[i] : a, a),
+    ];
     final picked = await showModalBottomSheet<List<(String, String)>>(
       context: context,
       showDragHandle: true,
@@ -542,15 +554,22 @@ class RealSettingsScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(l.realCarPickHint),
               const SizedBox(height: 8),
-              if (devices.isEmpty)
+              if (found.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(l.realCarNoDevices),
+                  child: Text(
+                    devices.isEmpty
+                        ? l.realCarNoDevices
+                        : l.realCarBluetoothOff,
+                  ),
                 ),
               for (final (name, address) in devices)
                 CheckboxListTile(
                   secondary: const Icon(Icons.directions_car_rounded),
                   title: Text(name),
+                  subtitle: found.any((d) => d.$2 == address)
+                      ? null
+                      : Text(l.realCarNotHere),
                   value: chosen.contains(address),
                   onChanged: (on) => setSheet(
                     () => on == true
@@ -559,13 +578,19 @@ class RealSettingsScreen extends ConsumerWidget {
                   ),
                 ),
               const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => Navigator.pop(sheet, [
-                  for (final (name, address) in devices)
-                    if (chosen.contains(address)) (address, name),
-                ]),
-                child: Text(l.realCarSave),
-              ),
+              if (devices.isEmpty)
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet),
+                  child: Text(l.close),
+                )
+              else
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet, [
+                    for (final (name, address) in devices)
+                      if (chosen.contains(address)) (address, name),
+                  ]),
+                  child: Text(l.realCarSave),
+                ),
             ],
           ),
         ),
@@ -584,9 +609,10 @@ class RealSettingsScreen extends ConsumerWidget {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               leading: const Icon(Icons.badge_rounded),
@@ -663,6 +689,7 @@ class RealSettingsScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         title: Text(l.realDeleteAccount),
         content: Text(l.realDeleteAccountConfirm),
         actions: [
@@ -714,7 +741,9 @@ class RealSettingsScreen extends ConsumerWidget {
                         : Icons.radio_button_off_rounded,
                   ),
                   const SizedBox(width: 12),
-                  Text(label, style: const TextStyle(fontSize: 17)),
+                  Flexible(
+                    child: Text(label, style: const TextStyle(fontSize: 17)),
+                  ),
                 ],
               ),
             ),
@@ -731,6 +760,7 @@ class RealSettingsScreen extends ConsumerWidget {
     final picked = await showDialog<Gender>(
       context: context,
       builder: (d) => AlertDialog(
+        scrollable: true,
         title: Text(l.genderQuestion),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -762,6 +792,7 @@ class RealSettingsScreen extends ConsumerWidget {
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, setState) => AlertDialog(
+          scrollable: true,
           title: Text(l.realNameTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -801,6 +832,7 @@ class _BlockedSheet extends ConsumerStatefulWidget {
 
 class _BlockedSheetState extends ConsumerState<_BlockedSheet> {
   List<RealProfile>? _people;
+  var _loaded = false;
 
   @override
   void initState() {
@@ -811,7 +843,11 @@ class _BlockedSheetState extends ConsumerState<_BlockedSheet> {
   Future<void> _load() async {
     if (!mounted) return;
     final list = await ref.read(realProvider.notifier).blockedPeople();
-    if (mounted) setState(() => _people = list);
+    if (!mounted) return;
+    setState(() {
+      _people = list;
+      _loaded = true;
+    });
   }
 
   @override
@@ -832,12 +868,12 @@ class _BlockedSheetState extends ConsumerState<_BlockedSheet> {
             const SizedBox(height: 4),
             Text(l.realBlockedBody),
             const SizedBox(height: 8),
-            if (people == null)
+            if (!_loaded)
               const Center(child: CircularProgressIndicator())
-            else if (people.isEmpty)
+            else if (people == null || people.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(l.realBlockedEmpty),
+                child: Text(people == null ? l.loadFailed : l.realBlockedEmpty),
               )
             else
               for (final p in people)
@@ -872,6 +908,7 @@ Future<int?> showTripQuietPicker(BuildContext context, int current) {
     context: context,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
+        scrollable: true,
         title: Text(l.tripQuietTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -883,9 +920,11 @@ Future<int?> showTripQuietPicker(BuildContext context, int current) {
               children: [
                 const Icon(Icons.timer_outlined, size: 28),
                 const SizedBox(width: 8),
-                Text(
-                  tripQuietLabel(l, value.round()),
-                  style: Theme.of(d).textTheme.headlineSmall,
+                Flexible(
+                  child: Text(
+                    tripQuietLabel(l, value.round()),
+                    style: Theme.of(d).textTheme.headlineSmall,
+                  ),
                 ),
               ],
             ),

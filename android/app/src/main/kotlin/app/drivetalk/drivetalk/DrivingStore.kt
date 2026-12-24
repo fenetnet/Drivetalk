@@ -74,6 +74,29 @@ class DrivingStore(context: Context) {
             prefs.edit().putString("stopOwed", v).commit()
         }
 
+    /** Counts the stops: an answer to an old one never clears a newer one. */
+    val stopNumber: Long get() = prefs.getLong("stopNumber", 0L)
+
+    /** When the owed stop happened (ms). */
+    val stopOwedAt: Long get() = prefs.getLong("stopOwedAt", 0L)
+
+    fun owe(what: String) {
+        prefs.edit()
+            .putString("stopOwed", what)
+            .putLong("stopNumber", stopNumber + 1)
+            .putLong("stopOwedAt", System.currentTimeMillis())
+            .commit()
+    }
+
+    /**
+     * The server doesn't know this phone's [old] token any more (the same
+     * account was opened on another phone): the app asks for a new one when
+     * it opens, and until then the widget says "open the app".
+     */
+    fun tokenGone(old: String) = synchronized(lock) {
+        if (token == old) prefs.edit().putString("token", "").commit()
+    }
+
     /** Manual availability: keep the service until this time (ms). */
     var availableUntil: Long
         get() = prefs.getLong("availableUntil", 0L)
@@ -205,3 +228,9 @@ class DrivingStore(context: Context) {
         prefs.edit().clear().apply()
     }
 }
+
+private val gluedPrefix = Regex("(^|[\\s\"(״׳])([ובלמשהכ]{1,3})([A-Za-z0-9])")
+
+/** The name in its place; "לDani" → "ל-Dani" (like joinHebrewPrefixes in the app). */
+fun String.named(name: String): String =
+    replace("{name}", name).replace(gluedPrefix, "$1$2-$3")

@@ -306,6 +306,8 @@ class MainActivity : FlutterActivity() {
                     DrivingNotifications.ensureChannels(this)
                     Routines.schedule(this)
                     QuickFree.refreshAll(this)
+                    // A "stop" that waited for this new token.
+                    StopNow.owed(this)
                     result.success(true)
                 }
                 "forget" -> {
@@ -319,6 +321,8 @@ class MainActivity : FlutterActivity() {
                     if (!store.configured) {
                         result.success(false)
                     } else {
+                        // I just said I'm free: an older "stop" is void.
+                        StopNow.clear(this)
                         store.availableUntil = (call.argument<Number>("until") ?: 0).toLong()
                         store.endWithTrip = call.argument<Boolean>("endWithTrip") == true
                         store.manualDriving = call.argument<Boolean>("driving") == true
