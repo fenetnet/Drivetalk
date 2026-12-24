@@ -666,6 +666,11 @@ class RealController extends Notifier<RealState> {
       detector.events.listen((e) {
         if (e == 'action') {
           unawaited(_handleLaunchAction());
+        } else if (e == 'stopped') {
+          // The server already knows I'm not available: show it at once
+          // (the car disconnected, "Stop" on the notification).
+          unawaited(_loadDriving());
+          unawaited(refresh());
         } else {
           // The background service updates the server; catch up shortly.
           unawaited(_loadDriving());
@@ -692,7 +697,7 @@ class RealController extends Notifier<RealState> {
       }),
     );
     // Safety net when realtime is down: refresh every 10s while something is
-    // going on, every 30s otherwise; also notice my own expiry promptly.
+    // going on, every minute otherwise; also notice my own expiry promptly.
     _ticker = Timer.periodic(const Duration(seconds: 5), (_) => _onTick());
     // Waiting for an answer: look every 2 seconds, so each step shows at
     // once even when instant updates are down (D-129).
@@ -786,7 +791,8 @@ class RealController extends Notifier<RealState> {
         ? 24
         : busy || state.live != LiveStatus.connected
         ? 2
-        : 6;
+        // The quiet ring was checked on this connection: anything new rings.
+        : 12;
     if (myExpired || _tick % every == 0) refresh();
     // Instant updates stopped: try again (at most once a minute).
     if (state.live == LiveStatus.error && _foreground) _reconnectLive();
@@ -953,9 +959,11 @@ class RealController extends Notifier<RealState> {
     // Back from the phone call → ask how it went (and I'm free again).
     if (state.callStage == CallStage.dialed) unawaited(_backFromCall());
     if (state.myPhone == null) unawaited(_loadPhone());
+    // First what opened the app (a question to ask aloud at once), then
+    // the fresh data.
+    unawaited(_handleLaunchAction());
     unawaited(_refreshAndRewatch());
     unawaited(_backend.touchSeen().catchError((Object _) {}));
-    unawaited(_handleLaunchAction());
     unawaited(_ensurePushToken());
     // New people from my contacts (at most twice a day).
     unawaited(_maybeSyncContacts());
@@ -1570,6 +1578,9 @@ class RealController extends Notifier<RealState> {
   Future<void> _refreshAndRewatch() async {
     await refresh();
     if (!ref.mounted) return;
+    // No answer from the server: what I see may be old ("free" from before
+    // the car disconnected) — never start watching on that.
+    final fresh = !_passing(state.lastError);
     // Back in the app: instant updates may have stopped meanwhile (while
     // "connecting", the library is already rejoining them by itself).
     if (state.live == LiveStatus.error) _reconnectLive();
@@ -1577,7 +1588,9 @@ class RealController extends Notifier<RealState> {
     if (!ref.mounted) return;
     final d = state.driving;
     final mine = myActiveAvailability(state, _now());
-    if (mine != null &&
+    if (fresh &&
+        !d.stopping &&
+        mine != null &&
         !mine.auto &&
         d.configured &&
         !d.watching &&
@@ -2198,17 +2211,14 @@ class RealController extends Notifier<RealState> {
       // While I'm free, let the server create offers that became possible
       // (a pause ended, someone's circle changed) — at most every 15s.
       final now = _now();
+      var nudge = false;
       if (myActiveAvailability(state, now) != null &&
           (_lastNudge == null ||
               now.difference(_lastNudge!) > const Duration(seconds: 15))) {
         _lastNudge = now;
-        try {
-          await _backend.nudgeOffers();
-        } on RealBackendException {
-          // The fetch below reports connection problems.
-        }
+        nudge = true;
       }
-      final fetched = await _backend.fetchSnapshot();
+      final fetched = await _backend.fetchSnapshot(nudge: nudge);
       // Signed out (or moved) meanwhile: never bring the old account back.
       if (!ref.mounted || epoch != _epoch) return;
       final snap = _withPhotos(fetched).withLocalNames(_localNames);

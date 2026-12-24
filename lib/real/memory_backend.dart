@@ -1065,8 +1065,9 @@ class MemoryRealBackend implements RealBackend {
   var fetchCount = 0;
 
   @override
-  Future<RealSnapshot> fetchSnapshot() async {
+  Future<RealSnapshot> fetchSnapshot({bool nudge = false}) async {
     fetchCount++;
+    if (nudge && !offline) await nudgeOffers();
     // Like a request already on its way: who asked is fixed when it left.
     final me = _uid;
     if (fetchDelay case final d?) await Future<void>.delayed(d);

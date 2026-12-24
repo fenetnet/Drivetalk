@@ -1,5 +1,6 @@
 import 'package:drivetalk/real/supabase_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Server 78 (D-173): the one answer is split back into the same parts, in
 /// the same order, as the ~20 separate requests gave.
@@ -54,6 +55,19 @@ void main() {
     expect(parts[11].single['asks_today'], 1);
     expect(parts[15].single['on'], true);
     expect(parts[16], isEmpty, reason: 'a missing part is simply empty');
+  });
+
+  test('a struggling server is not asked 17 more questions', () {
+    PostgrestException e(String code) =>
+        PostgrestException(message: 'x', code: code);
+    // No free connection / out of memory / time limit / restarting / 5xx.
+    for (final c in ['PGRST003', '53300', '57014', '57P03', '08006', '503']) {
+      expect(SupabaseRealBackend.isServerBusy(e(c)), isTrue, reason: c);
+    }
+    // An older server, or a question it didn't like: the other way is fine.
+    for (final c in ['PGRST202', '42883', 'P0001', '42501', '404']) {
+      expect(SupabaseRealBackend.isServerBusy(e(c)), isFalse, reason: c);
+    }
   });
 
   test('no status from the server: an empty part, as before', () {

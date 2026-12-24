@@ -260,6 +260,7 @@ class MainActivity : FlutterActivity() {
                         "fullScreen" to fullScreenAllowed(),
                         "friendsWidget" to FreeWidget.installed(this),
                         "inCallNow" to PhoneState.inCall(this),
+                        "stopping" to StopNow.owed(this),
                     ),
                 )
                 // Battery saving must not stop the background service.

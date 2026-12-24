@@ -19,7 +19,9 @@ abstract class RealBackend {
   Future<RealProfile> updateProfile(String name, Gender gender);
   Future<void> signOut();
 
-  Future<RealSnapshot> fetchSnapshot();
+  /// Everything the screens show. [nudge]: I'm free — the server first looks
+  /// whether someone can be offered to me (one request for both).
+  Future<RealSnapshot> fetchSnapshot({bool nudge = false});
 
   /// "Yes automatically while driving" (D-153): on/off and the star level.
   Future<void> setAutoYes({bool? on, int? min});

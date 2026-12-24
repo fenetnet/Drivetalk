@@ -179,20 +179,38 @@ class SupabaseRealBackend implements RealBackend {
   Future<List<List<Map<String, dynamic>>>> _fetchParts(
     String me,
     String since,
+    bool nudge,
   ) async {
     final off = _oneAnswerOffUntil;
     if (off == null || DateTime.now().isAfter(off)) {
       try {
-        return await _fetchOne();
-      } catch (e) {
+        return await _fetchOne(nudge);
+      } on PostgrestException catch (e) {
+        // The server is struggling: never answer that with 17 more
+        // requests from every phone. (No network isn't caught here at all.)
+        if (isServerBusy(e)) rethrow;
         // An older server keeps the separate requests for 30 minutes;
         // anything else tries the one request again next time.
-        if (e is PostgrestException && isOlderServer(e)) {
+        if (isOlderServer(e)) {
           _oneAnswerOffUntil = DateTime.now().add(const Duration(minutes: 30));
         }
       }
     }
+    if (nudge) await _nudgeQuietly();
     return _fetchMany(me, since);
+  }
+
+  /// The server answered that it can't right now (no free connection, out of
+  /// memory, a time limit, restarting) — not that something is wrong with
+  /// the question.
+  @visibleForTesting
+  static bool isServerBusy(PostgrestException e) {
+    final c = e.code ?? '';
+    return c.startsWith('PGRST00') ||
+        c.startsWith('53') || // no resources / connections
+        c.startsWith('57') || // cancelled, shutting down
+        c.startsWith('08') || // connection
+        (c.length == 3 && (c.startsWith('5') || c == '429'));
   }
 
   /// Server 80 (1.3.3): "did anything change?" — the fingerprint of the
@@ -201,45 +219,70 @@ class SupabaseRealBackend implements RealBackend {
   String? _lastHash;
   String? _lastHashUser;
   List<List<Map<String, dynamic>>>? _lastParts;
-  DateTime? _ifChangedOffUntil;
+
+  /// Which question the server knows: app_refresh (85), then
+  /// app_snapshot_if_changed (80), then app_snapshot (78). A missing one is
+  /// asked again after 30 minutes.
+  final _missingUntil = <String, DateTime>{};
 
   /// How many refreshes the server answered "nothing changed" (tests,
   /// diagnostics).
   var unchangedCount = 0;
 
-  Future<List<List<Map<String, dynamic>>>> _fetchOne() async {
+  Future<List<List<Map<String, dynamic>>>> _fetchOne(bool nudge) async {
     final watch = Stopwatch()..start();
     final me = userId;
-    final off = _ifChangedOffUntil;
-    if (off == null || DateTime.now().isAfter(off)) {
+    var nudged = !nudge;
+    for (final fn in const ['app_refresh', 'app_snapshot_if_changed']) {
+      final off = _missingUntil[fn];
+      if (off != null && DateTime.now().isBefore(off)) continue;
+      final known = me != null && _lastHashUser == me && _lastParts != null
+          ? _lastHash
+          : null;
+      if (fn != 'app_refresh' && !nudged) {
+        nudged = true;
+        await _nudgeQuietly();
+      }
       try {
-        final known = me != null && _lastHashUser == me && _lastParts != null
-            ? _lastHash
-            : null;
         final m = Map<String, dynamic>.from(
-          await _c.rpc('app_snapshot_if_changed', params: {'p_hash': known})
-              as Map,
+          await _c.rpc(
+            fn,
+            params: {
+              'p_hash': known,
+              if (fn == 'app_refresh') 'p_nudge': nudge,
+            },
+          ) as Map,
         );
         final cached = _lastParts;
         if (m['same'] == true && known != null && cached != null) {
           unchangedCount++;
-          slowest = 'app_snapshot same ${watch.elapsedMilliseconds}ms';
+          slowest = '$fn same ${watch.elapsedMilliseconds}ms';
           return cached;
         }
         final parts = oneAnswerParts(m);
         _lastHash = m['hash'] as String?;
         _lastHashUser = me;
         _lastParts = parts;
-        slowest = 'app_snapshot ${watch.elapsedMilliseconds}ms';
+        slowest = '$fn ${watch.elapsedMilliseconds}ms';
         return parts;
       } on PostgrestException catch (e) {
         if (!isOlderServer(e)) rethrow;
-        _ifChangedOffUntil = DateTime.now().add(const Duration(minutes: 30));
+        _missingUntil[fn] = DateTime.now().add(const Duration(minutes: 30));
       }
     }
+    if (!nudged) await _nudgeQuietly();
     final m = Map<String, dynamic>.from(await _c.rpc('app_snapshot') as Map);
     slowest = 'app_snapshot ${watch.elapsedMilliseconds}ms';
     return oneAnswerParts(m);
+  }
+
+  /// (An older server: a separate request.) The data comes either way.
+  Future<void> _nudgeQuietly() async {
+    try {
+      await _c.rpc('nudge_offers');
+    } on PostgrestException {
+      // The next refresh asks again.
+    }
   }
 
   /// A different account (sign out, new login): never its old answer.
@@ -476,14 +519,14 @@ class SupabaseRealBackend implements RealBackend {
   }
 
   @override
-  Future<RealSnapshot> fetchSnapshot() => _guard(() async {
+  Future<RealSnapshot> fetchSnapshot({bool nudge = false}) => _guard(() async {
     final me = userId;
     if (me == null) throw const RealBackendException('not_authenticated');
     final since = DateTime.now()
         .toUtc()
         .subtract(const Duration(hours: 12))
         .toIso8601String();
-    final results = await _fetchParts(me, since);
+    final results = await _fetchParts(me, since, nudge);
     final autoYes = results[15].firstOrNull;
     final profiles = [
       for (final r in results[0]) _profile(Map<String, dynamic>.from(r)),
@@ -1410,9 +1453,9 @@ class SupabaseRealBackend implements RealBackend {
   static const _coreTables = {'availability', 'match_offers'};
 
   /// Server 78 (D-173): a quiet "ring" on my own private channel instead of
-  /// every table's changes. Checked once on every connection (ring_me must
-  /// arrive); if it doesn't, tried once more, then the table changes as
-  /// before — and the ring is tried again only after 30 minutes.
+  /// every table's changes. Checked on every connection (ring_me must
+  /// arrive); if it never does, the table changes as before — and the ring
+  /// is tried again after 10 minutes, the next time the line opens.
   DateTime? _ringOffUntil;
   var _ringTries = 0;
   Completer<void>? _ringHeard;
@@ -1482,41 +1525,69 @@ class SupabaseRealBackend implements RealBackend {
     });
   }
 
-  /// Ring myself and wait up to 5 seconds for it.
+  /// When to ring myself (seconds after joining) until one arrives. The
+  /// server opens its line for rings only when the first person connects,
+  /// and until it's open — many seconds on a busy small server — rings are
+  /// lost, though joining already worked (owner's test info, 2026-12-21:
+  /// "no ring within 5 s"). So: again, a little later each time.
+  static const _ringAt = [0, 1, 3, 6, 10, 15, 22];
+  static const _ringWait = Duration(seconds: 30);
+
   Future<void> _checkRing(RealtimeChannel ch) async {
     final heard = _ringHeard = Completer<void>();
-    var ok = false;
-    try {
-      ok = await _c.rpc('ring_me') == true;
-      if (!ok) _ringWhy = 'ring_me said no';
-      if (ok) await heard.future.timeout(const Duration(seconds: 5));
-    } on TimeoutException {
-      ok = false;
-      _ringWhy = 'no ring within 5 s';
-    } catch (e) {
-      ok = false;
-      _ringWhy = 'ring_me: ${e.runtimeType}';
+    final watch = Stopwatch()..start();
+    var rings = 0;
+    String? why;
+    bool current() => identical(_channels['ring'], ch);
+    for (final at in _ringAt) {
+      final wait = Duration(seconds: at) - watch.elapsed;
+      if (wait > Duration.zero) {
+        await Future.any([heard.future, Future<void>.delayed(wait)]);
+      }
+      if (heard.isCompleted || !current()) break;
+      try {
+        rings++;
+        if (await _c.rpc('ring_me') != true) why = 'ring_me said no';
+      } on PostgrestException catch (e) {
+        // A server without the ring (or not allowed): no use trying on.
+        why = 'ring_me: ${e.code}';
+        break;
+      } catch (e) {
+        why = 'ring_me: ${e.runtimeType}';
+      }
     }
-    if (!identical(_channels['ring'], ch)) return;
-    if (!ok) return _ringFailed();
+    if (!heard.isCompleted && current() && !(why?.contains('PGRST') ?? false)) {
+      final left = _ringWait - watch.elapsed;
+      if (left > Duration.zero) {
+        await Future.any([heard.future, Future<void>.delayed(left)]);
+      }
+    }
+    if (!current()) return;
+    if (!heard.isCompleted) {
+      _ringWhy = why ?? 'no ring within ${_ringWait.inSeconds} s';
+      return _ringFailed(again: false);
+    }
     _ringTries = 0;
-    liveNote = null;
+    _ringOffUntil = null;
+    liveNote = rings <= 1
+        ? null
+        : 'ring ok at try $rings (${watch.elapsedMilliseconds} ms)';
     realtimeTables['ring'] = true;
     _live.add(LiveStatus.connected);
     // Catch up on anything missed while (re)connecting.
     _changes.add(null);
   }
 
-  /// Once more; then the old way (table changes).
-  Future<void> _ringFailed() async {
+  /// Joining failed: once more ([again]). Then the old way (table changes).
+  Future<void> _ringFailed({bool again = true}) async {
     await _unsubscribe(quiet: true);
     _ringTries++;
-    if (_ringTries >= 2) {
+    if (!again || _ringTries >= 2) {
       _ringTries = 0;
-      _ringOffUntil = DateTime.now().add(const Duration(minutes: 30));
+      _ringOffUntil = DateTime.now().add(const Duration(minutes: 10));
       final t = DateTime.now();
       liveNote =
-          'ring off for 30 min (${_ringWhy ?? '?'}) at '
+          'ring off for 10 min (${_ringWhy ?? '?'}) at '
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
       _subscribeTables();
     } else {

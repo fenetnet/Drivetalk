@@ -2,8 +2,6 @@ package app.drivetalk.drivetalk
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** The background calls (device token only). Never on the main thread. */
 /**
@@ -30,23 +28,19 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
             return null
         }
         return try {
-            val c = URL("${store.url}/rest/v1/rpc/$fn").openConnection() as HttpURLConnection
-            c.requestMethod = "POST"
-            c.connectTimeout = if (quick) 4_000 else 10_000
-            c.readTimeout = if (quick) 4_000 else 10_000
-            c.doOutput = true
-            c.setRequestProperty("apikey", store.key)
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.put("p_token", store.token).toString().toByteArray()) }
-            val ok = c.responseCode in 200..299
-            val text = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }
-            val code = c.responseCode
-            c.disconnect()
-            if (ok) {
+            val wait = if (quick) 4_000 else 10_000
+            val (code, text) = Http.post(
+                "${store.url}/rest/v1/rpc/$fn",
+                store.key,
+                body.put("p_token", store.token).toString(),
+                wait,
+                wait,
+            )
+            if (code in 200..299) {
                 lastError = null
                 text
             } else {
-                lastError = "server $code: ${text?.replace('\n', ' ')?.take(80) ?: ""}"
+                lastError = "server $code: ${text.replace('\n', ' ').take(80)}"
                 null
             }
         } catch (e: Exception) {
@@ -59,16 +53,7 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
     private fun callPush(body: JSONObject) {
         if (store.url.isEmpty() || store.key.isEmpty()) return
         try {
-            val c = URL("${store.url}/functions/v1/$PUSH_FUNCTION").openConnection() as HttpURLConnection
-            c.requestMethod = "POST"
-            c.connectTimeout = 10_000
-            c.readTimeout = 20_000
-            c.doOutput = true
-            c.setRequestProperty("apikey", store.key)
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toString().toByteArray()) }
-            c.responseCode
-            c.disconnect()
+            Http.post("${store.url}/functions/v1/$PUSH_FUNCTION", store.key, body.toString(), 10_000, 20_000)
         } catch (e: Exception) {
             // Not set up yet, or no network: the phones still poll.
         }
@@ -87,11 +72,13 @@ class DrivingApi(private val store: DrivingStore, private val quick: Boolean = f
     fun kick() = callPush(JSONObject().put("kind", "flush"))
 
     /**
-     * Trip availability is a short lease (15 minutes) that the running
-     * service renews: if the phone kills the service, it ends by itself soon.
+     * Trip availability is a short lease that the running service renews:
+     * if the phone kills the service, it ends by itself soon. Only a [new]
+     * trip tells the push function; a renewal has nothing to send (a
+     * question it creates is sent by the service, see pollOffers).
      */
-    fun start(): String? =
-        rpc("auto_start", JSONObject().put("p_minutes", LEASE_MINUTES))?.trim('"')?.also { kick() }
+    fun start(new: Boolean = true): String? =
+        rpc("auto_start", JSONObject().put("p_minutes", LEASE_MINUTES))?.trim('"')?.also { if (new) kick() }
 
     companion object {
         /** The push server function as deployed in Supabase (D-119). */

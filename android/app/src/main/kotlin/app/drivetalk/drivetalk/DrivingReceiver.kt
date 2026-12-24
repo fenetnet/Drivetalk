@@ -33,9 +33,7 @@ class DrivingReceiver : BroadcastReceiver() {
          * own thread, never queued behind another (owner, 2026-12-10).
          */
         private fun inBackground(pending: BroadcastReceiver.PendingResult, work: () -> Unit) {
-            val finished = AtomicBoolean(false)
-            val done = { if (finished.compareAndSet(false, true)) pending.finish() }
-            main.postDelayed({ done() }, 8_000)
+            val done = finishOnce(pending)
             Thread {
                 try {
                     work()
@@ -45,6 +43,14 @@ class DrivingReceiver : BroadcastReceiver() {
                     done()
                 }
             }.start()
+        }
+
+        /** For [goAsync]: call the result when done (after 8 s it's done anyway). */
+        fun finishOnce(pending: BroadcastReceiver.PendingResult): () -> Unit {
+            val finished = AtomicBoolean(false)
+            val done = { if (finished.compareAndSet(false, true)) pending.finish() }
+            main.postDelayed({ done() }, 8_000)
+            return done
         }
 
         /** No reception at the moment of the tap: one more try 3 s later. */

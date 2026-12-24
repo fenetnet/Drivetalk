@@ -56,6 +56,24 @@ class DrivingStore(context: Context) {
         get() = prefs.getBoolean("tripByBluetooth", false)
         set(v) = prefs.edit().putBoolean("tripByBluetooth", v).apply()
 
+    /** Checks so far while "in a vehicle?" is being confirmed. */
+    var pendingChecks: Int
+        get() = prefs.getInt("pendingChecks", 0)
+        set(v) = prefs.edit().putInt("pendingChecks", v).apply()
+
+    /** When my car's Bluetooth disconnected (ms); 0 = connected since. */
+    var carOffAt: Long
+        get() = prefs.getLong("carOffAt", 0L)
+        set(v) = prefs.edit().putLong("carOffAt", v).apply()
+
+    /** A "stop" the server hasn't confirmed yet (see StopNow); "" = none. */
+    var stopOwed: String
+        get() = prefs.getString("stopOwed", "") ?: ""
+        set(v) {
+            // commit: it must survive the app being closed right after.
+            prefs.edit().putString("stopOwed", v).commit()
+        }
+
     /** Manual availability: keep the service until this time (ms). */
     var availableUntil: Long
         get() = prefs.getLong("availableUntil", 0L)

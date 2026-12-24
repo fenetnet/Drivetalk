@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Real mode talks to the server (Supabase). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Stop being available" waits for a network if there is none. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Regular phone call after both sides agreed (one tap, no dialer step). -->
     <uses-permission android:name="android.permission.CALL_PHONE"/>
     <!-- Driving: understand "yes" / "no" by voice. Nothing is recorded or stored. -->
@@ -132,6 +134,11 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
         </service>
+        <!-- "Not available any more", sent once there is a network. -->
+        <service
+            android:name=".StopJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
         <service
             android:name=".DrivingService"
             android:exported="false"

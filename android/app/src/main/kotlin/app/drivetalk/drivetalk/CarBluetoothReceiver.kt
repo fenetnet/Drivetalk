@@ -19,8 +19,18 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         val address = try { device?.address } catch (e: SecurityException) { null }
         if (address == null || cars.none { it.equals(address, ignoreCase = true) }) return
         when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> DrivingReceiver.onVehicle(context, true, "car bluetooth")
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> DrivingReceiver.onVehicle(context, false, "car bluetooth off")
+            BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                store.carOffAt = 0L
+                DrivingReceiver.onVehicle(context, true, "car bluetooth")
+            }
+            // Not available from this moment, whatever turned it on — the
+            // trip, a routine or a button (owner, 2026-12-24).
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                // Another of my chosen devices (some cars show two) is still
+                // connected: still in the car.
+                if (CarLink.connected(context, except = address) == true) return
+                DrivingService.carOff(context, "car bluetooth off", DrivingReceiver.finishOnce(goAsync()))
+            }
         }
     }
 }

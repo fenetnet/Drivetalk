@@ -15,21 +15,17 @@ import com.google.android.gms.location.DetectedActivity
  * around a trip the phone also asks Android "what am I doing now?" about
  * once a minute — the same permission, no GPS, only while a trip may be on:
  * - "in a vehicle" from Android starts a trip only once a check agrees
- *   (walking instead → it wasn't a trip; nothing after 4 minutes → no trip);
+ *   (walking instead → it wasn't a trip; nothing after 4 minutes and at
+ *   least 3 checks → no trip);
  * - during the trip, walking (one very sure reading, or two), or standing
  *   still for 6 minutes, ends it.
  * The car's Bluetooth starts a trip at once and ends it when it
  * disconnects — or when I walk away while the car is still connected.
+ * The rules themselves: TripRules.
  */
 object TripCheck {
     const val ACTION_SAMPLE = "app.drivetalk.driving.SAMPLE"
     private const val INTERVAL_MS = 60_000L
-    private const val CONFIRM_WITHIN_MS = 4 * 60_000L
-    // Standing still this long ends a trip (was 10; owner, 2026-11-30).
-    private const val PARKED_MS = 6 * 60_000L
-    private const val SURE = 70
-    // One reading this sure of walking is enough (two at SURE otherwise).
-    private const val VERY_SURE = 80
 
     private fun pendingIntent(context: Context): PendingIntent {
         val i = Intent(context, DrivingReceiver::class.java).setAction(ACTION_SAMPLE)
@@ -66,8 +62,14 @@ object TripCheck {
     fun maybeTrip(context: Context) {
         val store = DrivingStore(context)
         if (!store.enabled || store.inVehicle) return
+        val now = System.currentTimeMillis()
+        if (TripRules.justLeftCar(now, store.carOffAt)) {
+            store.log("in a vehicle? (android) — ignored, the car just disconnected")
+            return
+        }
         if (store.pendingTripAt == 0L) store.log("in a vehicle? (android) — checking")
-        store.pendingTripAt = System.currentTimeMillis()
+        store.pendingTripAt = now
+        store.pendingChecks = 0
         store.walkSamples = 0
         startSampling(context)
     }
@@ -109,22 +111,32 @@ object TripCheck {
         val store = DrivingStore(context)
         if (!store.enabled) return stop(context)
         val now = System.currentTimeMillis()
-        val vehicle = r.getActivityConfidence(DetectedActivity.IN_VEHICLE)
-        val onFoot = maxOf(
-            r.getActivityConfidence(DetectedActivity.ON_FOOT),
-            r.getActivityConfidence(DetectedActivity.WALKING),
-            r.getActivityConfidence(DetectedActivity.RUNNING),
+        val reading = TripRules.Reading(
+            vehicle = r.getActivityConfidence(DetectedActivity.IN_VEHICLE),
+            onFoot = maxOf(
+                r.getActivityConfidence(DetectedActivity.ON_FOOT),
+                r.getActivityConfidence(DetectedActivity.WALKING),
+                r.getActivityConfidence(DetectedActivity.RUNNING),
+            ),
+            still = r.getActivityConfidence(DetectedActivity.STILL),
         )
-        val still = r.getActivityConfidence(DetectedActivity.STILL)
 
         if (store.pendingTripAt > 0L && !store.inVehicle) {
-            when {
-                vehicle >= SURE -> {
+            val checks = store.pendingChecks + 1
+            store.pendingChecks = checks
+            val since = now - store.pendingTripAt
+            when (TripRules.whilePending(reading, since, checks)) {
+                TripRules.Pending.TRIP -> {
                     store.pendingTripAt = 0L
                     DrivingReceiver.onVehicle(context, true, "android, checked")
                 }
-                onFoot >= SURE -> notATrip(context, "walking")
-                now - store.pendingTripAt > CONFIRM_WITHIN_MS -> notATrip(context, "no vehicle in 4 min")
+                TripRules.Pending.WALKING -> notATrip(context, "walking")
+                TripRules.Pending.NO_VEHICLE -> notATrip(
+                    context,
+                    "no vehicle in ${since / 60_000L} min, $checks checks, last: " +
+                        "vehicle ${reading.vehicle} still ${reading.still} foot ${reading.onFoot}",
+                )
+                TripRules.Pending.WAIT -> Unit
             }
             return
         }
@@ -134,32 +146,15 @@ object TripCheck {
             store.inVehicle = false
             return stop(context)
         }
-        when {
-            vehicle >= SURE -> {
-                store.walkSamples = 0
-                store.stillSince = 0L
-            }
-            onFoot >= SURE -> {
-                store.stillSince = 0L
-                store.walkSamples = store.walkSamples + 1
-                if (onFoot >= VERY_SURE || store.walkSamples >= 2) {
-                    DrivingReceiver.onVehicle(
-                        context,
-                        false,
-                        if (store.tripByBluetooth) "walking, car still connected" else "walking, checked",
-                    )
-                }
-            }
-            // The car's Bluetooth is still connected: standing in traffic
-            // doesn't end it — only walking away or the car disconnecting.
-            store.tripByBluetooth -> return
-            still >= SURE -> {
-                store.walkSamples = 0
-                if (store.stillSince == 0L) store.stillSince = now
-                if (now - store.stillSince >= PARKED_MS) {
-                    DrivingReceiver.onVehicle(context, false, "still 6 min")
-                }
-            }
-        }
+        val t = TripRules.duringTrip(
+            reading,
+            now,
+            store.walkSamples,
+            store.stillSince,
+            store.tripByBluetooth,
+        )
+        store.walkSamples = t.walkSamples
+        store.stillSince = t.stillSince
+        if (t.end != null) DrivingReceiver.onVehicle(context, false, t.end)
     }
 }

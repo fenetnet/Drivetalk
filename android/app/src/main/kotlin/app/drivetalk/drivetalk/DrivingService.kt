@@ -68,6 +68,30 @@ class DrivingService : Service() {
         /** The app already cleared availability: just stop watching. */
         fun quietEnd(context: Context) = send(context, ACTION_QUIET_END)
 
+        /**
+         * My car's Bluetooth disconnected: not available from this moment,
+         * whatever turned it on — the trip, a routine or a button (owner,
+         * 2026-12-24). Works also when the service isn't running, and never
+         * depends on Android letting it start.
+         */
+        fun carOff(context: Context, why: String, done: (() -> Unit)? = null) {
+            val app = context.applicationContext
+            val store = DrivingStore(app)
+            val was = watching || store.inVehicle || store.freeNow
+            store.carOffAt = System.currentTimeMillis()
+            TripCheck.notATrip(app, why)
+            TripCheck.stop(app)
+            if (was) store.log(if (store.inVehicle) "trip end ($why)" else "free time ended ($why)")
+            store.inVehicle = false
+            store.availableUntil = 0L
+            store.endWithTrip = false
+            DrivingEvents.send("exit")
+            instance?.finish(callServer = false)
+            QuickFree.refreshAll(app)
+            // Always told, also if this phone thought nothing was on.
+            StopNow.send(app, StopNow.What.ALL, done)
+        }
+
         /** "Stop" on the notification: clear availability on the server. */
         fun stopAll(context: Context) = send(context, ACTION_STOP_ALL)
 
@@ -111,17 +135,17 @@ class DrivingService : Service() {
             // The owner sees it too, with Android's version (D-175).
             Thread { api.report("trip_blocked", "$why · android ${Build.VERSION.SDK_INT} · ${Build.MANUFACTURER}") }.start()
             when (action) {
-                ACTION_END -> Thread { api.stop() }.start()
-                ACTION_STOP_ALL -> Thread { api.stopAll() }.start()
+                ACTION_END -> StopNow.send(context, StopNow.What.TRIP)
+                ACTION_STOP_ALL -> StopNow.send(context, StopNow.What.ALL)
                 ACTION_QUIET_END -> Unit
                 ACTION_MANUAL -> {
-                    Thread { api.stopAll() }.start()
+                    StopNow.send(context, StopNow.What.ALL)
                     DrivingStore(context).availableUntil = 0L
                     QuickFree.refreshAll(context)
                     DrivingNotifications.showProblem(context)
                 }
                 else -> {
-                    Thread { api.stop() }.start()
+                    StopNow.send(context, StopNow.What.TRIP)
                     // No trip after all: never stay "in a vehicle" (a car
                     // Bluetooth trip would otherwise ignore every later
                     // signal until the car disconnects).
@@ -199,10 +223,7 @@ class DrivingService : Service() {
             ACTION_END -> when {
                 store.freeNow && store.endWithTrip -> {
                     // "For the whole trip": the trip is over, so is my free time.
-                    io.execute {
-                        DrivingApi(store).stopAll()
-                        DrivingEvents.send("quick")
-                    }
+                    StopNow.send(this, StopNow.What.ALL)
                     store.availableUntil = 0L
                     finish(callServer = false)
                 }
@@ -215,16 +236,24 @@ class DrivingService : Service() {
             }
             ACTION_QUIET_END -> finish(callServer = false)
             ACTION_STOP_ALL -> {
-                io.execute { DrivingApi(store).stopAll() }
+                StopNow.send(this, StopNow.What.ALL)
                 finish(callServer = false, why = "stopped from the notification")
             }
-            ACTION_MANUAL -> begin(callStart = false)
-            else -> begin(callStart = true)
+            // Over before Android got to start us (the car disconnected a
+            // moment after it connected): never begin what already ended.
+            ACTION_MANUAL -> if (store.freeNow) begin(callStart = false) else finish(callServer = false)
+            else -> when {
+                store.inVehicle -> begin(callStart = true)
+                store.freeNow && running -> manual = true
+                else -> finish(callServer = false)
+            }
         }
         return START_NOT_STICKY
     }
 
     private fun begin(callStart: Boolean) {
+        // Free again: an older "stop" still waiting for a network is void.
+        StopNow.clear(this)
         if (callStart && tripAt == 0L) tripAt = System.currentTimeMillis()
         if (running) {
             // Already watching (e.g. manual → a trip started): just update.
@@ -261,15 +290,18 @@ class DrivingService : Service() {
         main.postDelayed(poll, 3_000)
     }
 
-    /** Mark me free for the trip (again: the lease is renewed every 4 minutes). */
-    private fun renewTrip() {
+    /** Mark me free for the trip ([new]), or renew it (every 2 minutes). */
+    private fun renewTrip(new: Boolean = true) {
         val store = DrivingStore(this)
         io.execute {
             val api = DrivingApi(store)
-            val r = api.start()
+            val r = api.start(new)
             // Quiet hours (also when they begin mid-trip): the server didn't
             // mark me free, so don't claim "available while driving".
-            if (r == "bad_token" || r == "quiet_hours") {
+            if (r == "available" && !store.inVehicle) {
+                // The trip ended while this was on its way: take it back.
+                StopNow.send(this, StopNow.What.TRIP)
+            } else if (r == "bad_token" || r == "quiet_hours") {
                 main.post { if (running && !manual) finish(callServer = false, why = "server: $r") }
             } else if (r != "available" && r != "already_available") {
                 // No answer (network) or something else: kept, renewed again.
@@ -277,6 +309,8 @@ class DrivingService : Service() {
             }
         }
     }
+
+    private val carWatch = TripRules.CarWatch()
 
     /** Ticks of [poll]; with push working, offers are fetched every 3rd. */
     private var ticks = 0
@@ -321,7 +355,12 @@ class DrivingService : Service() {
             }
             if (!manual && now - renewedAt > RENEW_MS) {
                 renewedAt = now
-                renewTrip()
+                renewTrip(new = false)
+            }
+            // Android's "car disconnected" can be missed: looked at here too.
+            if (carWatch.gone(CarLink.connected(ctx))) {
+                carOff(ctx, "car bluetooth gone")
+                return
             }
             checkPhoneCall(now)
             // After the trip's quiet first minutes: my quick-connect friends
@@ -364,6 +403,12 @@ class DrivingService : Service() {
         // null = no answer (network): keep what is shown, try again later.
         val api = DrivingApi(DrivingStore(ctx))
         val offers = api.offers()
+        // A question that wasn't here before: the other side should hear it
+        // now too, not at the server's next round (up to a minute).
+        if (offers != null) {
+            val known = DrivingStore(ctx)
+            if (offers.any { !known.wasShown(it.id) }) api.kick()
+        }
         // Only right after a question: a call agreed with me (D-111).
         val calls = if (System.currentTimeMillis() < callsUntil) api.calls() else null
         main.post {
@@ -482,9 +527,7 @@ class DrivingService : Service() {
         if (phoneBusy && !PhoneState.inCall(this)) io.execute { DrivingApi(store).phoneCall(false) }
         phoneBusy = false
         store.inVehicle = false
-        if (callServer) {
-            io.execute { DrivingApi(store).stop() }
-        }
+        if (callServer) StopNow.send(this, StopNow.What.TRIP)
         for (id in quickShown) DrivingNotifications.cancelOffer(this, id)
         quickShown.clear()
         releaseFocus()
@@ -511,7 +554,7 @@ class DrivingService : Service() {
         io.execute {
             api.report("trip_time_limit", "android stopped the trip service (time limit) · android ${Build.VERSION.SDK_INT} · ${Build.MANUFACTURER}")
         }
-        if (manual) io.execute { api.stopAll() }
+        if (manual) StopNow.send(this, StopNow.What.ALL)
         finish(callServer = !manual, why = "android time limit")
     }
 

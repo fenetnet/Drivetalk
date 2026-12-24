@@ -123,4 +123,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging:24.1.0")
     // A friend's invitation through the Google Play install (1.3.0).
     implementation("com.android.installreferrer:installreferrer:2.2")
+    // The phone's own rules, tested (TripRulesTest, HttpTest).
+    testImplementation("junit:junit:4.13.2")
 }

@@ -1218,6 +1218,48 @@ void main() {
       expect(waitingOffer(me.s, now)?.id, offer.id);
     });
 
+    test('the car disconnected: not available at once, also what a routine '
+        'or I turned on (owner, 2026-12-24)', () async {
+      await connect();
+      await me.c.enableAutoDriving();
+      await me.c.startAvailability(AvailabilityMode.free, 30);
+      expect(myActiveAvailability(me.s, now), isNotNull);
+      await pump(20);
+      final started = me.driving.startAvailableCalls;
+      expect(started, greaterThan(0));
+      // The phone's service told the server, then the app.
+      server.availability.remove(me.backend.userId);
+      me.driving.carDisconnected();
+      await pump(5);
+      expect(myActiveAvailability(me.s, now), isNull, reason: 'no 2 s wait');
+      expect(me.driving.startAvailableCalls, started);
+    });
+
+    test('the car disconnected with no network: the old "free" on the screen '
+        'never starts the watcher again', () async {
+      await connect();
+      await me.c.enableAutoDriving();
+      await me.c.startAvailability(AvailabilityMode.free, 30);
+      await pump(20);
+      final started = me.driving.startAvailableCalls;
+      me.backend.offline = true;
+      me.driving.carDisconnected();
+      me.c.debugLifecycle(AppLifecycleState.resumed);
+      await pump(20);
+      expect(me.driving.startAvailableCalls, started);
+      // Back online, but the "stop" is still on its way: not cancelled.
+      me.backend.offline = false;
+      me.driving.stopping = true;
+      me.c.debugLifecycle(AppLifecycleState.resumed);
+      await pump(20);
+      expect(me.driving.startAvailableCalls, started);
+      // Nothing waiting, and really free on the server: watched again.
+      me.driving.stopping = false;
+      me.c.debugLifecycle(AppLifecycleState.resumed);
+      await pump(20);
+      expect(me.driving.startAvailableCalls, started + 1);
+    });
+
     test('free to talk how long after a trip starts: chosen in Settings '
         '(0–15, default 5)', () async {
       await connect();

@@ -18,6 +18,7 @@ class DrivingStatus {
     this.watching = true,
     this.log = '',
     this.inCallNow = false,
+    this.stopping = false,
     this.fullScreen = true,
     this.friendsWidget = false,
   });
@@ -29,6 +30,10 @@ class DrivingStatus {
   /// The phone's own short log (trip start/end and why, pushes,
   /// notifications, calls) — for the test info only.
   final String log;
+
+  /// The car disconnected and the server doesn't know yet (no network):
+  /// what I see as "free" is about to end.
+  final bool stopping;
 
   /// The phone is in a call right now (as the app detects it).
   final bool inCallNow;
@@ -196,6 +201,7 @@ class AndroidDrivingDetector implements DrivingDetector {
         watching: m?['watching'] != false,
         log: '${m?['log'] ?? ''}',
         inCallNow: m?['inCallNow'] == true,
+        stopping: m?['stopping'] == true,
         fullScreen: m?['fullScreen'] != false,
         friendsWidget: m?['friendsWidget'] == true,
       );
@@ -422,11 +428,13 @@ class FakeDrivingDetector implements DrivingDetector {
   DateTime? availableUntil;
   LaunchAction? pendingAction;
   var inCallNow = false;
+  var stopping = false;
   final _events = StreamController<String>.broadcast(sync: true);
 
   @override
   Future<DrivingStatus> status() async => DrivingStatus(
     inCallNow: inCallNow,
+    stopping: stopping,
     supported: supported,
     permission: grantPermission,
     enabled: enabled,
@@ -596,6 +604,15 @@ class FakeDrivingDetector implements DrivingDetector {
   void tapNotification(LaunchAction a) {
     pendingAction = a;
     _events.add('action');
+  }
+
+  /// The car's Bluetooth disconnected: the phone's service stopped and the
+  /// server was told.
+  void carDisconnected() {
+    inVehicle = false;
+    watching = false;
+    availableUntil = null;
+    _events.add('stopped');
   }
 
   @override
