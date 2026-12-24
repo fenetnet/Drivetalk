@@ -1949,7 +1949,12 @@ class _MissingPermissionsState extends ConsumerState<_MissingPermissions> {
   Future<void> _check() async {
     final c = ref.read(realProvider.notifier);
     // Not while driving: a whole page of permissions waits for later.
-    if (isRealDriving(ref.read(realProvider), DateTime.now())) return;
+    if (isRealDriving(
+      ref.read(realProvider),
+      ref.read(realNowClockProvider)(),
+    )) {
+      return;
+    }
     if (!await c.shouldAskMissingPermissions() || !mounted) return;
     await navigatorKey.currentState?.push(
       MaterialPageRoute<void>(

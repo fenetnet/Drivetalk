@@ -934,8 +934,15 @@ class _Offer {
 
 /// One "phone" talking to a [MemoryServer].
 class MemoryRealBackend implements RealBackend {
-  MemoryRealBackend(this.server);
+  /// [phoneClock]: this phone's own clock, when a test makes it wrong.
+  MemoryRealBackend(this.server, {this.phoneClock});
   final MemoryServer server;
+  final DateTime Function()? phoneClock;
+
+  @override
+  Duration get clockOffset => phoneClock == null
+      ? Duration.zero
+      : server.now().difference(phoneClock!());
   String? _me;
 
   /// Tests can make calls fail like a network error.

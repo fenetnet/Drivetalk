@@ -30,8 +30,10 @@ RoutineSuggestion? suggestRoutine({
   final modes = <String, List<AvailabilityMode>>{};
   for (final (t, mode) in log) {
     if (t.isBefore(since) || t.isAfter(now)) continue;
-    final minute = ((t.hour * 60 + t.minute) / 30).round() * 30 % (24 * 60);
-    final key = 'w${t.weekday}-$minute';
+    final near = ((t.hour * 60 + t.minute) / 30).round() * 30;
+    // 23:50 is midnight of the next day.
+    final weekday = near == 24 * 60 ? t.weekday % 7 + 1 : t.weekday;
+    final key = 'w$weekday-${near % (24 * 60)}';
     (days[key] ??= {}).add('${t.year}-${t.month}-${t.day}');
     (modes[key] ??= []).add(mode);
   }

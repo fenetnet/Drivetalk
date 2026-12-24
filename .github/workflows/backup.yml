@@ -33,8 +33,11 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          # Anything but a clear "private" is red: a copy that wasn't made
+          # must never look like a success.
           if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != "true" ]; then
-            echo "::notice::This repository is public: the backup runs only in the private one."
+            echo "::error::Not a private repository (or GitHub didn't say): no backup was made."
+            exit 1
           elif [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
             # Red, so GitHub tells the owner by e-mail: no silent "success"
             # without a copy (that's how it was missed for weeks).

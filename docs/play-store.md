@@ -93,11 +93,13 @@
 | --- | --- | --- | --- |
 | Personal info → Name | כן | חובה | App functionality, Account management |
 | Personal info → User IDs | כן | חובה | App functionality, Account management (מזהה חשבון פנימי, לא שם משתמש) |
+| Personal info → Email address | כן | רשות | App functionality, Account management (רק אם נכנסים עם Google) |
 | Personal info → Phone number | כן | רשות | App functionality (חברים מוצאים זה את זה, שיחה רגילה) |
 | Photos and videos → Photos | כן | רשות | App functionality (תמונת פרופיל) |
 | Contacts | כן | רשות | App functionality (מספרים מוצפנים בלבד, ונשמרים רק של מי שמשתמש ב-DriveBond; שמות לא יוצאים מהטלפון) |
 | App activity → App interactions | כן | חובה | App functionality, Analytics (שם פעולה ומשך בלבד; דירוג 0–5 לחברים; "פעיל לאחרונה" בימים; "בשיחה" כן/לא בזמן זמינות) |
 | App activity → Other user-generated content | כן | רשות | App functionality, Fraud prevention/security (משוב ודיווח שהמשתמש כותב ושולח) |
+| App info and performance → Crash logs | כן | חובה | Analytics (תיאור טכני של קריסה וגרסה; מקושר לחשבון) |
 | Device or other IDs | כן | חובה | App functionality (זמינות ברקע; כתובת התראות של Firebase; נוצר לבד אחרי ההרשמה) |
 | Location | לא | — | — |
 | Audio | לא | — | זיהוי הדיבור נעשה בטלפון או בשירות של הטלפון. שום דבר לא נשמר אצלנו |
@@ -107,7 +109,7 @@
 2. **איסוף נתונים ואבטחה:**
    - האם האפליקציה אוספת או משתפת נתוני משתמשים? **כן**.
    - האם כל הנתונים מוצפנים בזמן ההעברה? **כן**.
-   - איך נכנסים לחשבון: **"אחר"**. בתיבת ההסבר: `Users create an account by entering a display name only (anonymous sign-in). No password or email.`
+   - איך נכנסים לחשבון: **"אחר"**. בתיבת ההסבר: `Users create an account by entering a display name only (anonymous sign-in). No password. Signing in with a Google account is optional.`
    - קישור למחיקת חשבון: קישור מדיניות הפרטיות (סעיף "מחיקה").
    - מחיקת חלק מהנתונים בלי למחוק חשבון: **לא** (לא חובה).
 3. **סוגי נתונים:** מסמנים בדיוק את השורות "כן" שבטבלה למעלה.
@@ -131,18 +133,18 @@
 ## הרשאות מיוחדות (אם Play Console שואל)
 **Foreground service (dataSync):** Google עשויה לבקש גם סרטון קצר (קישור ל-YouTube, אפשר "לא רשום" / Unlisted). מספיקה הקלטת מסך של 20–30 שניות: לוחצים "יש לי זמן", יוצאים מהאפליקציה, רואים את ההתראה הקבועה, ולוחצים "עצור".
 
-> When the user turns on availability (the "I'm free" button, the home-screen widget, a routine they set, or the opt-in driving detection), a short foreground service checks every 10 seconds whether a friend is also free and shows a notification "X is free — talk?". It stops when the availability ends (it always has an end time) or when the user taps Stop. The notification is visible the whole time.
+> When the user turns on availability (the "I'm free" button, the home-screen widget, a routine they set, or driving detection, which the user can turn off at sign-up), a short foreground service checks every 10 seconds whether a friend is also free and shows a notification "X is free — talk?". It stops when the availability ends (it always has an end time) or when the user taps Stop. The notification is visible the whole time.
 
 **Foreground service — special use (מ-1.3.4, D-175):** באנדרואיד 15 ומעלה, לשירות מסוג dataSync יש מגבלה של 6 שעות ביממה, והיא קטעה נסיעות. מ-1.3.4 השירות מוגדר באנדרואיד 14 ומעלה כ"שימוש מיוחד" (specialUse), בלי מגבלת זמן, ו-dataSync נשאר לגרסאות ישנות יותר. ב-Play Console ← תוכן האפליקציה ← **הרשאות שירות בחזית**: מסמנים גם **Special use** ומדביקים:
 
-> DriveBond keeps the user reachable for a consensual voice call with a friend while they drive or during a free window they chose. While active, a foreground service tells our server the user is available, reads incoming "X wants to talk — yes or no?" questions aloud so the driver never has to look at the screen, and listens for a spoken yes/no. It starts only from an opt-in trip detection (Activity Recognition or the car's Bluetooth) or the user's own action, shows a persistent notification with a Stop button the whole time, and ends with the trip or the chosen time. A dataSync service doesn't fit: it is not a data transfer, and its daily time limit on Android 15 cut users off mid-trip.
+> DriveBond keeps the user reachable for a consensual voice call with a friend while they drive or during a free window they chose. While active, a foreground service tells our server the user is available, reads incoming "X wants to talk — yes or no?" questions aloud so the driver never has to look at the screen, and listens for a spoken yes/no. It starts only from trip detection the user agreed to (Android's own permission; Activity Recognition or the car's Bluetooth) or the user's own action, shows a persistent notification with a Stop button the whole time, and ends with the trip or the chosen time. A dataSync service doesn't fit: it is not a data transfer, and its daily time limit on Android 15 cut users off mid-trip.
 
 אותו סרטון שהוכן ל-dataSync מתאים גם כאן: לוחצים "יש לי זמן", יוצאים מהאפליקציה, רואים את ההתראה הקבועה, ולוחצים "עצור".
 
-**Activity recognition:** זיהוי נסיעה (רשות, כבוי כברירת מחדל). בלי מיקום.
+**Activity recognition:** זיהוי נסיעה (דלוק כברירת מחדל בהרשמה, אפשר לכבות, ואנדרואיד מבקש אישור נפרד). בלי מיקום.
 
 **Ignore battery optimizations (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS), אם שואלים:**
-> DriveBond's core function is telling the user, while driving with the app closed, that a friend is free to talk — via a short foreground service during an availability window the user started (or opt-in driving detection). Aggressive battery optimization on many devices stops this service mid-trip, so the user is asked once, with an explanation, to exempt the app. It is only asked from users who use background availability.
+> DriveBond's core function is telling the user, while driving with the app closed, that a friend is free to talk — via a short foreground service during an availability window the user started (or driving detection, if it is on). Aggressive battery optimization on many devices stops this service mid-trip, so the user is asked once, with an explanation, to exempt the app. It is only asked from users who use background availability.
 
 **Contacts:** מוצג מסך הסבר לפני הבקשה. נקראים רק מספרים, והם מוצפנים בטלפון.
 

@@ -8,6 +8,7 @@ import '../domain/models.dart';
 import 'backend_config.dart';
 import 'real_backend.dart';
 import 'real_models.dart';
+import 'server_clock.dart';
 
 /// The real backend: Supabase (Postgres + Row Level Security + Realtime).
 ///
@@ -32,6 +33,13 @@ class SupabaseRealBackend implements RealBackend {
   /// others). For the test tab / diagnostics.
   @override
   final realtimeTables = <String, bool>{};
+  final _clock = ServerClock();
+
+  @override
+  Duration get clockOffset => _clock.offset;
+
+  /// Now, by the server's clock.
+  DateTime _serverNow() => DateTime.now().add(_clock.offset);
   final _changes = StreamController<void>.broadcast();
   final _live = StreamController<LiveStatus>.broadcast();
 
@@ -56,6 +64,7 @@ class SupabaseRealBackend implements RealBackend {
           url: BackendConfig.supabaseUrl,
           publishableKey: BackendConfig.supabaseAnonKey,
           debug: false,
+          httpClient: ServerTimeClient(_clock),
         );
       });
       _client = Supabase.instance.client;
@@ -522,7 +531,7 @@ class SupabaseRealBackend implements RealBackend {
   Future<RealSnapshot> fetchSnapshot({bool nudge = false}) => _guard(() async {
     final me = userId;
     if (me == null) throw const RealBackendException('not_authenticated');
-    final since = DateTime.now()
+    final since = _serverNow()
         .toUtc()
         .subtract(const Duration(hours: 12))
         .toIso8601String();
@@ -577,7 +586,7 @@ class SupabaseRealBackend implements RealBackend {
       intents: {
         for (final r in results[4])
           if (r['expires_at'] == null ||
-              _time(r['expires_at']).isAfter(DateTime.now()))
+              _time(r['expires_at']).isAfter(_serverNow()))
             r['to_user'] as String: TalkIntent(
               friendId: r['to_user'] as String,
               until: r['expires_at'] == null ? null : _time(r['expires_at']),
@@ -630,7 +639,7 @@ class SupabaseRealBackend implements RealBackend {
       askable: results[10].firstOrNull?['old'] == true
           ? null
           : {for (final r in results[10]) r['id'] as String},
-      fetchedAt: DateTime.now(),
+      fetchedAt: _serverNow(),
     );
   });
 
@@ -970,7 +979,7 @@ class SupabaseRealBackend implements RealBackend {
     await _c.from('phone_numbers').upsert({
       'user_id': me,
       'phone': n,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'updated_at': _serverNow().toUtc().toIso8601String(),
     });
   });
 
@@ -1115,7 +1124,7 @@ class SupabaseRealBackend implements RealBackend {
         await _c.from('others_visibility').upsert({
           'user_id': _c.auth.currentUser!.id,
           'show_modes': modesToKeys(modes),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': _serverNow().toUtc().toIso8601String(),
         });
       });
 
@@ -1538,6 +1547,7 @@ class SupabaseRealBackend implements RealBackend {
     final watch = Stopwatch()..start();
     var rings = 0;
     String? why;
+    var gone = false;
     bool current() => identical(_channels['ring'], ch);
     for (final at in _ringAt) {
       final wait = Duration(seconds: at) - watch.elapsed;
@@ -1549,14 +1559,17 @@ class SupabaseRealBackend implements RealBackend {
         rings++;
         if (await _c.rpc('ring_me') != true) why = 'ring_me said no';
       } on PostgrestException catch (e) {
-        // A server without the ring (or not allowed): no use trying on.
         why = 'ring_me: ${e.code}';
+        // Busy right now: the next try, a little later. A server without
+        // the ring (or not allowed): no use trying on.
+        if (isServerBusy(e)) continue;
+        gone = true;
         break;
       } catch (e) {
         why = 'ring_me: ${e.runtimeType}';
       }
     }
-    if (!heard.isCompleted && current() && !(why?.contains('PGRST') ?? false)) {
+    if (!heard.isCompleted && current() && !gone) {
       final left = _ringWait - watch.elapsed;
       if (left > Duration.zero) {
         await Future.any([heard.future, Future<void>.delayed(left)]);

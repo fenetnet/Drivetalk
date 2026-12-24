@@ -14,6 +14,14 @@ if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
   exit 1
 fi
 
+# A password with symbols breaks the address, and the database tools then
+# print pieces of it. Said here, without printing anything.
+rest="${SUPABASE_DB_URL#*://}"
+if [[ "$SUPABASE_DB_URL" != postgres*://* || "${rest//[^@]/}" != "@" || "${rest%%@*}" =~ [][/?#[:space:]] ]]; then
+  echo "::error::SUPABASE_DB_URL is not a valid address. The database password should have only letters and digits (Supabase → Project Settings → Database → Reset password), without [ ]." >&2
+  exit 1
+fi
+
 day=$(date -u +%Y-%m-%d)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

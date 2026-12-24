@@ -34,7 +34,7 @@ class RealRoot extends ConsumerWidget {
 
     ref.listen(realProvider, (prev, next) {
       // Full-screen moments close pushed pages (settings, code entry…).
-      final nowT = ref.read(realClockProvider)();
+      final nowT = ref.read(realNowClockProvider)();
       final was = prev != null && _takeover(prev, nowT);
       if (!was && _takeover(next, nowT)) {
         navigatorKey.currentState?.popUntil((r) => r.isFirst);

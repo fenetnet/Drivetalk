@@ -34,6 +34,14 @@ final googleAuthProvider = Provider<GoogleAuth>((ref) => DeviceGoogleAuth());
 /// "Now" for real mode (tests use fake time).
 final realClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// "Now" for everything that is compared with the server's times: the
+/// phone's clock, corrected when it is wrong (D-185).
+final realNowClockProvider = Provider<DateTime Function()>((ref) {
+  final phone = ref.watch(realClockProvider);
+  final backend = ref.watch(realBackendProvider);
+  return () => phone().add(backend.clockOffset);
+});
+
 /// Base of invitation links (empty → message with download link + code).
 final inviteBaseUrlProvider = Provider<String>(
   (ref) => BackendConfig.inviteBaseUrl,
@@ -600,7 +608,7 @@ class RealController extends Notifier<RealState> {
     _backend = ref.watch(realBackendProvider);
     _store = ref.watch(localStoreProvider);
     _photoCache = ref.watch(photoCacheProvider);
-    _now = ref.watch(realClockProvider);
+    _now = ref.watch(realNowClockProvider);
     ref.onDispose(_dispose);
 
     var prefs = const RealPrefs();
@@ -1567,7 +1575,8 @@ class RealController extends Notifier<RealState> {
     if (ask) await detector.requestNotificationPermission();
     final tripOnly = _store.getString(_tripOnlyKey);
     await detector.startAvailable(
-      mine.expiresAt,
+      // The background service goes by the phone's own clock.
+      mine.expiresAt.subtract(_backend.clockOffset),
       endWithTrip: tripOnly == mine.startedAt.toIso8601String(),
       driving: mine.mode == AvailabilityMode.driving,
     );
@@ -1783,9 +1792,15 @@ class RealController extends Notifier<RealState> {
     List<String> ids, {
     bool except = false,
   }) async {
+    final before = _store.getString(_audienceKey);
     _store.setString(_audienceKey, jsonEncode({'ids': ids, 'except': except}));
     state = state.copyWith();
-    await _run(() => _backend.setAudience(ids, except: except));
+    // Shown only if the server knows it too (automatic trips use its copy).
+    if (!await _run(() => _backend.setAudience(ids, except: except))) {
+      _store.setString(_audienceKey, before);
+      if (!ref.mounted) return;
+      state = state.copyWith();
+    }
     await refresh();
   }
 
@@ -2137,6 +2152,7 @@ class RealController extends Notifier<RealState> {
     _laterFeedback.clear();
     _answering.clear();
     _givingUp.clear();
+    _cancelOwed.clear();
     _waitingSince.clear();
     _pendingChecked.clear();
     contactMatches = const [];
@@ -2164,6 +2180,7 @@ class RealController extends Notifier<RealState> {
   /// Errors a successful refresh proves are over.
   static bool _passing(String? code) =>
       code == 'offline' ||
+      code == 'server' ||
       code == 'unknown' ||
       (code?.startsWith('auth') ?? false);
 
@@ -2445,22 +2462,27 @@ class RealController extends Notifier<RealState> {
         );
       }
     }
+    // The call is over on either phone (D-131, D-142): the call screen moves
+    // on to "how was it?" instead of waiting on with nothing coming — and
+    // hiding the questions of friends who see me free. Before everything
+    // else, so a call agreed just now can start.
+    if (const {
+          CallStage.waitingForTheirCall,
+          CallStage.dialed,
+        }.contains(state.callStage) &&
+        snap.offers.any((o) => o.id == state.call?.offerId && o.callOver)) {
+      state = state.copyWith(callStage: CallStage.feedback);
+    }
     for (final o in snap.offers) {
+      if (_cancelOwed.contains(o.id)) {
+        _finishOwedCancel(o);
+        continue;
+      }
       // The other side cancelled the quick connect during the 5 seconds.
       if (o.status == OfferStatus.cancelled &&
           state.call?.offerId == o.id &&
           state.callStage == CallStage.connecting) {
         _endQuick(cancelledByOther: true);
-      }
-      // My phone said its call is over (D-131): the call screen moves on
-      // to "how was it?" instead of waiting on with nothing coming.
-      if (state.call?.offerId == o.id &&
-          (me == o.userA ? o.endedA : o.endedB) &&
-          const {
-            CallStage.waitingForTheirCall,
-            CallStage.dialed,
-          }.contains(state.callStage)) {
-        state = state.copyWith(callStage: CallStage.feedback);
       }
       if (_handled.contains(o.id) || _answering.contains(o.id)) continue;
       if (_givingUp.contains(o.id) && o.status != OfferStatus.accepted) {
@@ -2721,8 +2743,10 @@ class RealController extends Notifier<RealState> {
         // The app went away while the answer was on its way: Android won't
         // let it dial from the background — the call starts when I'm back.
         if (!_foreground) return;
-        _markHandled(offer.id);
         _event('both_accepted');
+        // An old call's screen is still open: the refresh below closes it
+        // if that call is over, and starts this one.
+        if (other == null || _callIdle(state)) _markHandled(offer.id);
         if (other != null && _callIdle(state)) {
           // I said the second "yes": I dial — now, not after a countdown.
           _bothYesAt = DateTime.now();
@@ -2757,17 +2781,60 @@ class RealController extends Notifier<RealState> {
     await refresh();
   }
 
+  /// Questions I cancelled without network: the server doesn't know yet.
+  final _cancelOwed = <String>{};
+
+  /// There is network again: my "cancel" goes out. If they said yes
+  /// meanwhile, the call is closed for both — nobody waits for it, and my
+  /// phone doesn't dial after I said no.
+  void _finishOwedCancel(RealOffer o) {
+    if (_answering.contains(o.id)) return;
+    if (o.status != OfferStatus.pending) {
+      _cancelOwed.remove(o.id);
+      _markHandled(o.id);
+      if (o.status == OfferStatus.accepted && !o.callOver) {
+        unawaited(_quietly(() => _backend.endCall(o.id)));
+      }
+      return;
+    }
+    _answering.add(o.id);
+    unawaited(() async {
+      try {
+        final answer = await _backend.answerOffer(o.id, accept: false);
+        _cancelOwed.remove(o.id);
+        if (answer.status == OfferStatus.accepted) {
+          await _backend.endCall(o.id);
+        }
+        if (!ref.mounted) return;
+        _markHandled(o.id);
+        _dropLocalAnswer(o.id);
+      } on RealBackendException {
+        // Still no network: with the next refresh.
+      } finally {
+        _answering.remove(o.id);
+      }
+      await refresh();
+    }());
+  }
+
   /// Stop waiting for the other side (counts as "not now" for this offer).
   Future<void> cancelWaiting(RealOffer offer) async {
     OfferAnswer? answer;
     _answering.add(offer.id);
+    bool sent;
     try {
-      await _run(
+      sent = await _run(
         () async =>
             answer = await _backend.answerOffer(offer.id, accept: false),
       );
     } finally {
       _answering.remove(offer.id);
+    }
+    // No network: they still see my question and may say yes. I'm told, and
+    // the cancel goes out by itself when there is network again.
+    if (!sent) {
+      _cancelOwed.add(offer.id);
+      return refresh();
     }
     // They said yes at the same moment: the call goes on (the refresh
     // starts it, so I see who calls whom). Otherwise it's simply over.
@@ -2885,18 +2952,23 @@ class RealController extends Notifier<RealState> {
 
   // ------------------------------------------------------------ the call
 
+  /// "How was it?" for the last call, not answered yet: asked after the
+  /// one that starts now ([next]).
+  void _keepFeedbackForLater(String next) {
+    final last = state.call;
+    if (state.callStage == CallStage.feedback &&
+        last != null &&
+        last.offerId != next &&
+        !_laterFeedback.any((c) => c.offerId == last.offerId)) {
+      _laterFeedback.add(last);
+    }
+  }
+
   /// An agreed call I learned about from the server (not from my own
   /// "yes"): they dial me, or — after a restart — I still have to dial.
   Future<void> _beginCall(RealOffer offer, RealProfile other) async {
     if (!_callIdle(state)) return;
-    // "How was it?" for the last call, not answered yet: asked after this one.
-    final unanswered = state.call;
-    if (state.callStage == CallStage.feedback &&
-        unanswered != null &&
-        unanswered.offerId != offer.id &&
-        !_laterFeedback.any((c) => c.offerId == unanswered.offerId)) {
-      _laterFeedback.add(unanswered);
-    }
+    _keepFeedbackForLater(offer.id);
     if (offer.quick && offer.caller == null) {
       await _beginQuick(offer, other);
       return;
@@ -2935,6 +3007,7 @@ class RealController extends Notifier<RealState> {
     String? phone,
   }) {
     _stopVoice();
+    _keepFeedbackForLater(offer.id);
     final role = iCall
         ? (phone != null ? CallRole.iCall : CallRole.inApp)
         : (state.myPhone != null ? CallRole.theyCall : CallRole.inApp);
@@ -3378,27 +3451,32 @@ class RealController extends Notifier<RealState> {
   Future<void> setShareUsualTimes(bool on) async {
     await _store.setString(_shareUsualKey, on ? 'on' : null);
     state = state.copyWith();
-    await _shareUsual(force: true);
+    // The switch shows what friends really see: without an answer from the
+    // server it goes back (and the user is told).
+    if (!await _run(() => _backend.setUsualTimes(_usualTimes()))) {
+      await _store.setString(_shareUsualKey, on ? null : 'on');
+      if (ref.mounted) state = state.copyWith();
+    }
   }
 
-  /// My routines to my friends — only while sharing is on; turning it off
-  /// deletes them from the server.
-  Future<void> _shareUsual({bool force = false}) async {
-    if (!force && !shareUsualTimes) return;
-    final times = shareUsualTimes
-        ? [
-            for (final r in state.routines)
-              if (r.weekdays.isNotEmpty)
-                UsualTime(
-                  weekdays: r.weekdays,
-                  startMinute: r.minuteOfDay,
-                  minutes: r.durationMinutes,
-                  mode: r.mode,
-                ),
-          ]
-        : const <UsualTime>[];
-    await _quietly(() => _backend.setUsualTimes(times));
+  /// My routines to my friends — only while sharing is on.
+  Future<void> _shareUsual() async {
+    if (!shareUsualTimes) return;
+    await _quietly(() => _backend.setUsualTimes(_usualTimes()));
   }
+
+  /// What friends see: my routines, or nothing (which deletes them there).
+  List<UsualTime> _usualTimes() => [
+    if (shareUsualTimes)
+      for (final r in state.routines)
+        if (r.weekdays.isNotEmpty)
+          UsualTime(
+            weekdays: r.weekdays,
+            startMinute: r.minuteOfDay,
+            minutes: r.durationMinutes,
+            mode: r.mode,
+          ),
+  ];
 
   Future<void> _storeRoutines(List<Routine> list) async {
     state = state.copyWith(routines: list);
@@ -3871,6 +3949,26 @@ class RealController extends Notifier<RealState> {
       result = await _backend.askFriend(friend.id);
     });
     if (w != null && result == 'asked') _markHandled(w.id);
+    if (ok && result != 'asked') {
+      // They tapped me at the same moment: their question is already open,
+      // and my tap is my yes to it.
+      await refresh();
+      if (!ref.mounted) return false;
+      final now = _now();
+      final theirs = state.snapshot?.offers
+          .where(
+            (o) =>
+                o.askedBy(friend.id) &&
+                o.status == OfferStatus.pending &&
+                now.isBefore(o.expiresAt) &&
+                _myAnswer(state, o) == null,
+          )
+          .firstOrNull;
+      if (theirs != null) {
+        await respond(theirs, accept: true);
+        return true;
+      }
+    }
     if (ok && result != 'asked' && !quiet && ref.mounted) {
       _notify(
         RealNoticeKind.askFailed,

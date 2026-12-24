@@ -3,15 +3,15 @@
 // POST { "kind": "flush" }: send whatever the database queued (questions,
 // agreed calls, owner notes) — any phone asks right after its own action;
 // each queued note goes out once, so asking twice does no harm.
-// POST { "kind": "version" }: a new build is out (CI calls it after Google
-// Play took it); the build number is read from the public version.json.
+// POST { "kind": "version" }: a new build is out; the build number is read
+// from the public version.json. (Nothing calls it on its own.)
 // POST { "kind": "trip" } with the user's sign-in token, or
 // POST { "kind": "test" } (a test notification to my own phones), or
 // POST { "kind": "trip", "device_token": "…" } from the phone's background
 // service. The database decides who is told (trip_push_claim); this only
 // delivers. Secrets (never in git): FCM_SERVICE_ACCOUNT (the Firebase
 // service account JSON), plus Supabase's own SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY, which every Edge Function has.
+// SUPABASE_SECRET_KEYS, which every Edge Function has.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
@@ -150,12 +150,28 @@ function strings(o: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
+/**
+ * The server's own key, given to every Edge Function. The new kind first
+ * (SUPABASE_SECRET_KEYS, by name); Supabase retires the old one
+ * (SUPABASE_SERVICE_ROLE_KEY) in early 2027 — D-185.
+ */
+export function serverKey(env: (name: string) => string | undefined): string | undefined {
+  try {
+    const keys = JSON.parse(env("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, unknown>;
+    const key = keys["default"] ?? Object.values(keys)[0];
+    if (typeof key === "string" && key) return key;
+  } catch {
+    // not there, or not what we know: the old one
+  }
+  return env("SUPABASE_SERVICE_ROLE_KEY");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const saText = Deno.env.get("FCM_SERVICE_ACCOUNT");
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = serverKey((name) => Deno.env.get(name));
   if (!saText || !url || !serviceKey) return json({ error: "not_configured" }, 503);
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 

@@ -807,7 +807,8 @@ class UsualTime {
     for (var i = 0; i < 8; i++) {
       final day = DateTime(now.year, now.month, now.day + i);
       if (!weekdays.contains(day.weekday)) continue;
-      final start = day.add(Duration(minutes: startMinute));
+      // By the clock on the wall, also on the day it changes.
+      final start = DateTime(day.year, day.month, day.day, 0, startMinute);
       if (start.add(Duration(minutes: minutes)).isAfter(now)) return start;
     }
     return null;

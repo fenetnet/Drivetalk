@@ -44,6 +44,9 @@ abstract class RealBackend {
   /// The slowest request of the last refresh ("askable_friends 820ms").
   String? get slowest => null;
 
+  /// The server's clock minus this phone's (D-185); zero when they agree.
+  Duration get clockOffset => Duration.zero;
+
   /// Why instant updates fell back to the old way, if they did (test info).
   String? get liveNote => null;
 

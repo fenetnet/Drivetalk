@@ -21,7 +21,7 @@ final realNowProvider = NotifierProvider<RealNow, DateTime>(RealNow.new);
 class RealNow extends Notifier<DateTime> {
   @override
   DateTime build() {
-    final clock = ref.watch(realClockProvider);
+    final clock = ref.watch(realNowClockProvider);
     final t = Timer.periodic(
       const Duration(seconds: 1),
       (_) => state = clock(),
