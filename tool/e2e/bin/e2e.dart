@@ -1874,9 +1874,10 @@ Future<void> main() async {
   await tripQuietMinutes();
   await tripBlockedReports();
   await tripEndsSooner();
+  await fasterAnswers();
 
   check(
-    await eve.rpc('schema_version') == 84,
+    await eve.rpc('schema_version') == 85,
     'the server says its version (41)',
   );
 
@@ -4944,4 +4945,94 @@ Future<void> tripEndsSooner() async {
   );
   await ea.rpc('clear_availability');
   await ea.dispose();
+}
+
+/// 85: "did anything change?" says no when nothing did (also after a friend
+/// merely opened the app), and one request does the work of two while free.
+Future<void> fasterAnswers() async {
+  final fa = await newUser('פז', 'female');
+  final friends = [
+    for (final n in ['פלג', 'פרח', 'פיני']) await newUser(n, 'male'),
+  ];
+  for (final f in friends) {
+    await befriend(fa, f);
+  }
+  Future<Map<String, dynamic>> refresh([String? hash, bool nudge = false]) async =>
+      Map<String, dynamic>.from(
+        await fa.rpc('app_refresh', params: {'p_hash': hash, 'p_nudge': nudge})
+            as Map,
+      );
+  final first = await refresh();
+  check(
+    (first['profiles'] as List).length == 4 &&
+        first['status'] is Map &&
+        first['hash'] is String,
+    'app_refresh: everything in one answer',
+  );
+  var same = 0;
+  for (var i = 0; i < 6; i++) {
+    await friends[i % 3].rpc('touch_seen');
+    if ((await refresh(first['hash'] as String))['same'] == true) same++;
+  }
+  check(same == 6, 'a friend opened the app: nothing changed for me ($same/6)');
+  final old = Map<String, dynamic>.from(
+    await fa.rpc(
+      'app_snapshot_if_changed',
+      params: {'p_hash': first['hash']},
+    ) as Map,
+  );
+  check(
+    old['same'] == true,
+    'an app already installed (1.3.3+) gets the same saving',
+  );
+  // Free: the same request also looks for someone to offer.
+  await free(friends.first);
+  await dbExec(
+    "insert into availability (user_id, mode, started_at, expires_at, source) "
+    "values ('${uid(fa)}', 'free', now(), now() + interval '30 minutes', 'manual')",
+  );
+  check(
+    pendingOffers(
+      List<Map<String, dynamic>>.from((await refresh())['offers'] as List),
+    ).isEmpty,
+    'without asking for it, no offer is made',
+  );
+  check(
+    pendingOffers(
+          List<Map<String, dynamic>>.from(
+            (await refresh(null, true))['offers'] as List,
+          ),
+        ).length ==
+        1,
+    'one request: the offer is made and already in the answer',
+  );
+  final bg = SupabaseClient(url, anonKey);
+  var refused = false;
+  try {
+    await bg.rpc('app_refresh');
+  } on PostgrestException {
+    refused = true;
+  }
+  check(refused, 'app_refresh: only when signed in');
+  // My car disconnected: everything ends, also what a routine or I turned
+  // on (owner, 2026-12-24).
+  final device = await fa.rpc('create_device_token') as String;
+  await bg.rpc('device_stop', params: {'p_token': device});
+  final after = await refresh();
+  check(
+    !(after['availability'] as List).any((a) => (a as Map)['user_id'] == uid(fa)) &&
+        pendingOffers(List<Map<String, dynamic>>.from(after['offers'] as List))
+            .isEmpty,
+    'the car disconnected: not available, and the open question is closed',
+  );
+  check(
+    !(await rows(friends.first, 'availability'))
+        .any((a) => a['user_id'] == uid(fa)),
+    '… and friends stop seeing me at once',
+  );
+  await bg.dispose();
+  for (final c in [fa, ...friends]) {
+    await c.rpc('clear_availability');
+    await c.dispose();
+  }
 }
