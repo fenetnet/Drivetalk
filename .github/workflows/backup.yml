@@ -1,12 +1,16 @@
-# A nightly backup of the real server's data (owner, 2026-11-08), kept for
-# 30 days as an encrypted file of this run (Actions → Server backup → a
-# run → Artifacts). Nothing happens until the owner adds two repository
-# secrets himself (nobody else ever sees them):
+# A nightly copy of the real server's data (owner, 2026-11-08 and
+# 2026-12-24; D-183): encrypted, checked, kept for 30 days as a file of this
+# run (Actions → Server backup → a run → Artifacts).
+#
+# Works only in a PRIVATE repository: files of a public one can be
+# downloaded by anyone who is signed in to GitHub. So it lives in its own
+# small private repository (this file + tool/backup/), where the owner adds
+# two secrets himself (nobody else ever sees them):
 #   SUPABASE_DB_URL     — Supabase → Connect → "Session pooler" URI (with
 #                         the database password)
-#   BACKUP_PASSPHRASE   — any long passphrase he keeps; the file can't be
-#                         opened without it
-# Scheduled workflows run only from the default branch (main).
+#   BACKUP_PASSPHRASE   — at least 24 characters, kept somewhere safe; the
+#                         file can't be opened without it
+# How to bring the data back: docs/backup.md.
 name: Server backup
 
 on:
@@ -22,16 +26,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Dump, compress and encrypt
+      - name: Private repository, secrets in place?
+        id: ready
         env:
+          GH_TOKEN: ${{ github.token }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::notice::Secrets SUPABASE_DB_URL / BACKUP_PASSPHRASE not set — no backup yet."
-            exit 0
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != "true" ]; then
+            echo "::notice::This repository is public: the backup runs only in the private one."
+          elif [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            # Red, so GitHub tells the owner by e-mail: no silent "success"
+            # without a copy (that's how it was missed for weeks).
+            echo "::error::Secrets SUPABASE_DB_URL / BACKUP_PASSPHRASE are missing — there is no backup."
+            exit 1
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
           fi
-          # pg_dump 17 (matches the server's Postgres).
+
+      - uses: actions/checkout@v5
+        if: steps.ready.outputs.go == 'yes'
+
+      - name: pg_dump 17 (matches the server)
+        if: steps.ready.outputs.go == 'yes'
+        run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
             https://www.postgresql.org/media/keys/ACCC4CF8.asc
@@ -39,22 +57,19 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17
-          day=$(date -u +%Y-%m-%d)
-          # Accounts (auth), the app's data (public) and private helpers.
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
-            --schema=public --schema=private --schema=auth \
-            --no-owner --no-privileges --format=plain \
-            | gzip -9 > "drivebond-$day.sql.gz"
-          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
-            --passphrase "$BACKUP_PASSPHRASE" -o "drivebond-$day.sql.gz.gpg" "drivebond-$day.sql.gz"
-          rm "drivebond-$day.sql.gz"
-          ls -l drivebond-*.gpg
-          echo "DAY=$day" >> "$GITHUB_ENV"
 
-      - uses: actions/upload-artifact@v4
-        if: env.DAY != ''
+      - name: Copy, check and encrypt
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PG_BIN: /usr/lib/postgresql/17/bin
+        run: bash tool/backup/backup.sh
+
+      - uses: actions/upload-artifact@v6
+        if: steps.ready.outputs.go == 'yes'
         with:
-          name: drivebond-backup-${{ env.DAY }}
-          path: drivebond-*.sql.gz.gpg
+          name: drivebond-backup-${{ github.run_id }}
+          path: drivebond-*.dump.gpg
           retention-days: 30
           if-no-files-found: error
