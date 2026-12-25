@@ -92,8 +92,14 @@ class DrivingService : Service() {
             StopNow.send(app, StopNow.What.ALL, done)
         }
 
-        /** "Stop" on the notification: clear availability on the server. */
-        fun stopAll(context: Context) = send(context, ACTION_STOP_ALL)
+        /**
+         * "Stop" on the notification or the widget: clear availability on
+         * the server; during a drive it holds until the drive is over.
+         */
+        fun stopAll(context: Context): Boolean {
+            TripCheck.stoppedByMe(context, onTrip = DrivingStore(context).inVehicle)
+            return send(context, ACTION_STOP_ALL)
+        }
 
         private fun batteryFree(context: Context): Boolean = try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager

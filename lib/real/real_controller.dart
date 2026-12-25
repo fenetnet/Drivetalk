@@ -2709,10 +2709,11 @@ class RealController extends Notifier<RealState> {
     // I stopped: the question I was waiting on ends without a "sorry".
     final w = waitingOffer(state, _now());
     // Also end the trip-bound background service, if one is running.
-    if (state.driving.inVehicle) {
+    final drive = state.driving.inVehicle;
+    if (drive) {
       await ref.read(drivingDetectorProvider).simulate(enter: false);
     }
-    await ref.read(drivingDetectorProvider).stopAvailable();
+    await ref.read(drivingDetectorProvider).stopAvailable(drive: drive);
     final ok = await _run(_backend.clearAvailability);
     if (ok && w != null) _markHandled(w.id);
     unawaited(_loadDriving());

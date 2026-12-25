@@ -72,6 +72,10 @@ class DrivingReceiver : BroadcastReceiver() {
             // (and isn't logged otherwise: every walk would push the useful
             // lines out of the short log).
             if (!entered && !store.inVehicle) return
+            if (entered && !store.inVehicle && TripCheck.onStoppedDrive(context)) {
+                TripCheck.ignoredOnStoppedDrive(context, why)
+                return
+            }
             store.log((if (entered) "trip start" else "trip end") + " ($why)")
             store.inVehicle = entered
             if (entered) TripCheck.tripStarted(context, why.startsWith("car bluetooth")) else TripCheck.stop(context)
@@ -101,6 +105,10 @@ class DrivingReceiver : BroadcastReceiver() {
                     // A trip from the car's Bluetooth starts and ends with it.
                     store.inVehicle && store.tripByBluetooth ->
                         store.log("$why — ignored, trip by car bluetooth")
+                    // "Stop" holds until this drive is over: walking or
+                    // parked, as the checks see it (a long red light isn't).
+                    store.enabled && !store.inVehicle && TripCheck.onStoppedDrive(context) ->
+                        if (entered) TripCheck.ignoredOnStoppedDrive(context, why)
                     // Android's "in a vehicle" counts once a check agrees (D-127).
                     entered && store.enabled && !store.inVehicle -> TripCheck.maybeTrip(context)
                     // Walking before the check agreed: it wasn't a trip.
@@ -110,9 +118,9 @@ class DrivingReceiver : BroadcastReceiver() {
             }
             TripCheck.ACTION_SAMPLE -> TripCheck.onSample(context, intent)
             ACTION_STOP -> {
+                DrivingService.stopAll(context)
                 DrivingStore(context).inVehicle = false
                 DrivingEvents.send("exit")
-                DrivingService.stopAll(context)
             }
             ACTION_CANCEL_CALL -> {
                 val offer = intent.getStringExtra(MainActivity.EXTRA_OFFER) ?: return

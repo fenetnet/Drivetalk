@@ -68,6 +68,33 @@ object TripRules {
         else -> OnTrip(walkSamples, if (r.vehicle > r.still) 0L else stillSince)
     }
 
+    /** A car's Bluetooth that comes back this soon never really left. */
+    const val BLINK_MS = 2 * 60_000L
+
+    /** No sign of a vehicle for this long: whatever drive it was is over. */
+    const val NO_VEHICLE_MS = 20 * 60_000L
+
+    /** Whatever happens, "Stop" never lasts into the next day. */
+    const val STOP_HOLDS_AT_MOST_MS = 6 * 60 * 60_000L
+
+    /**
+     * I pressed "Stop" during a drive: it holds until that drive is over
+     * (owner, 2026-12-25). Over also when walking or parked ([duringTrip]);
+     * this is the rest: the car's Bluetooth left, or no vehicle for long.
+     */
+    fun stoppedDriveOver(
+        now: Long,
+        stoppedAt: Long,
+        vehicleAt: Long,
+        carOffAt: Long,
+        carConnected: Boolean?,
+    ): Boolean = when {
+        now < stoppedAt || now - stoppedAt > STOP_HOLDS_AT_MOST_MS -> true
+        carOffAt > stoppedAt -> now - carOffAt > BLINK_MS
+        carConnected == true -> false
+        else -> now - maxOf(stoppedAt, vehicleAt) > NO_VEHICLE_MS
+    }
+
     /** Just got out of the car: "in a vehicle" is old news. */
     fun justLeftCar(now: Long, carOffAt: Long): Boolean =
         carOffAt in 1..now && now - carOffAt < AFTER_CAR_MS

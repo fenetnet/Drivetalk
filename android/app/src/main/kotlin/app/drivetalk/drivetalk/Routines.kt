@@ -161,6 +161,7 @@ class RoutineReceiver : BroadcastReceiver() {
                 if (go) {
                     app.getSystemService(NotificationManager::class.java).cancel(ID_ASK)
                     if (store.configured && !store.freeNow) {
+                        TripCheck.freeByMe(app)
                         start(
                             app,
                             store,
@@ -169,6 +170,8 @@ class RoutineReceiver : BroadcastReceiver() {
                             intent.getStringExtra(EXTRA_CIRCLE) ?: "",
                         )
                     }
+                } else if (r != null && TripCheck.onStoppedDrive(app)) {
+                    store.log("routine — skipped, stopped by me on this drive")
                 } else if (r != null && store.configured && !store.freeNow) {
                     if (canStartWatcher(app)) {
                         start(app, store, r.minutes, r.mode, r.circle)

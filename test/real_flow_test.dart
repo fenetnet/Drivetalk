@@ -1584,8 +1584,15 @@ void main() {
       await me.driving.simulate(enter: true);
       await pump(10);
       expect(me.s.driving.inVehicle, isTrue);
+      expect(me.driving.stoppedDrives, 0);
       await me.c.stopAvailability();
       expect(me.driving.inVehicle, isFalse);
+      // Holds until this drive is over (owner, 2026-12-25).
+      expect(me.driving.stoppedDrives, 1);
+      // Not on a drive: nothing to hold.
+      await me.c.startAvailability(AvailabilityMode.free, 30);
+      await me.c.stopAvailability();
+      expect(me.driving.stoppedDrives, 1);
     });
   });
 

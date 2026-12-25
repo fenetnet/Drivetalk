@@ -29,6 +29,8 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         }
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                // Parked and back: a new drive (looked at before "off" is forgotten).
+                TripCheck.onStoppedDrive(context)
                 store.carOffAt = 0L
                 DrivingReceiver.onVehicle(context, true, "car bluetooth")
             }

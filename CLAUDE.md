@@ -58,6 +58,8 @@ Decisions log: `docs/decisions.md`. Current status: `docs/handoff.md`.
 - Never expose location, route, or speed to other users. Server knows at most:
   available / mode / expires_at.
 - Availability always has an automatic expiry.
+- "Stop" during a drive (notification, widget or app) holds until that drive
+  is over; only the user's own "I'm free" brings them back sooner (owner, D-186).
 - Do not read the phone Call Log. Contacts (owner decision D-047): only
   phone NUMBERS are read, hashed (SHA-256 of +972… form) on the phone; names
   never leave it. The server keeps only hashes of numbers that belong to
@@ -163,7 +165,7 @@ blocked), so APKs are built by GitHub Actions (`.github/workflows/android.yml`).
 
 ## Versions (D-160)
 
-`version:` in `pubspec.yaml` is what users see (now 1.3.7). The build
+`version:` in `pubspec.yaml` is what users see (now 1.3.8). The build
 number is the GitHub run number (always rising). Bug fixes: 1.0.1, 1.0.2…;
 new features: 1.1.0, 1.2.0…; 2.0.0 only with owner approval. Raise it in the
 same commit as the change. CI uploads to Internal testing only.

@@ -63,6 +63,21 @@ class TripRulesTest {
         assertFalse(TripRules.justLeftCar(now = 10 * min, carOffAt = 20 * min))
     }
 
+    @Test fun `stop during a drive holds until that drive is over`() {
+        val h = 60 * min
+        fun over(now: Long, vehicleAt: Long = 0, carOffAt: Long = 0, car: Boolean? = null) =
+            TripRules.stoppedDriveOver(now, stoppedAt = 1 * h, vehicleAt = vehicleAt, carOffAt = carOffAt, carConnected = car)
+        assertFalse("a red light", over(1 * h + 10 * min))
+        assertFalse("still driving an hour later", over(2 * h, vehicleAt = 2 * h - 3 * min))
+        assertTrue("no vehicle for more than 20 minutes", over(2 * h, vehicleAt = 2 * h - 21 * min))
+        assertFalse("a long jam, the car still connected", over(2 * h, car = true))
+        assertFalse("the car's Bluetooth blinked", over(1 * h + 31 * min, carOffAt = 1 * h + 30 * min))
+        assertTrue("the car disconnected: parked", over(1 * h + 33 * min, carOffAt = 1 * h + 30 * min))
+        assertFalse("disconnected before this drive", over(1 * h + 5 * min, carOffAt = 30 * min))
+        assertTrue("never into the next day", over(8 * h, vehicleAt = 8 * h, car = true))
+        assertTrue("the phone's clock was moved back", over(30 * min))
+    }
+
     @Test fun `the car is gone only after it was seen, and twice in a row`() {
         val home = TripRules.CarWatch()
         repeat(5) { assertFalse("never connected: free at home stays free", home.gone(false)) }

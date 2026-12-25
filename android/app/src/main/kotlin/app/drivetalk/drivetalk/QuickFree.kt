@@ -50,6 +50,7 @@ object QuickFree {
             DrivingService.stopAll(app)
             true
         } else {
+            TripCheck.freeByMe(app)
             DrivingService.startManual(app)
         }
         io.execute {

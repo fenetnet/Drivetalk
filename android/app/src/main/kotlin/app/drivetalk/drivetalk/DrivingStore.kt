@@ -56,6 +56,19 @@ class DrivingStore(context: Context) {
         get() = prefs.getBoolean("tripByBluetooth", false)
         set(v) = prefs.edit().putBoolean("tripByBluetooth", v).apply()
 
+    /** I pressed "Stop" on this drive at (ms); 0 = no (see TripCheck). */
+    var driveStoppedAt: Long
+        get() = prefs.getLong("driveStoppedAt", 0L)
+        set(v) {
+            // commit: it must survive the app being closed right after.
+            prefs.edit().putLong("driveStoppedAt", v).commit()
+        }
+
+    /** … and since then, last seen in a vehicle at (ms). */
+    var driveVehicleAt: Long
+        get() = prefs.getLong("driveVehicleAt", 0L)
+        set(v) = prefs.edit().putLong("driveVehicleAt", v).apply()
+
     /** Checks so far while "in a vehicle?" is being confirmed. */
     var pendingChecks: Int
         get() = prefs.getInt("pendingChecks", 0)

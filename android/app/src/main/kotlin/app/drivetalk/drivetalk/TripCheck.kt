@@ -21,6 +21,8 @@ import com.google.android.gms.location.DetectedActivity
  *   still for 6 minutes, ends it.
  * The car's Bluetooth starts a trip at once and ends it when it
  * disconnects — or when I walk away while the car is still connected.
+ * "Stop" during a drive holds until that drive is over (owner,
+ * 2026-12-25): the checks go on, only to know when.
  * The rules themselves: TripRules.
  */
 object TripCheck {
@@ -58,6 +60,60 @@ object TripCheck {
         }
     }
 
+    /** "Stop" (notification, widget, the app): not available on this drive any more. */
+    fun stoppedByMe(context: Context, onTrip: Boolean) {
+        val store = DrivingStore(context)
+        if (!store.enabled) return
+        // Still being checked ("in a vehicle?"): the same drive.
+        if (!onTrip && store.pendingTripAt == 0L) return
+        if (!onTrip) store.tripByBluetooth = false
+        store.pendingTripAt = 0L
+        store.walkSamples = 0
+        store.stillSince = 0L
+        store.driveVehicleAt = 0L
+        store.driveStoppedAt = System.currentTimeMillis()
+        store.log("stopped by me: not available until this drive is over")
+        startSampling(context)
+    }
+
+    /** Still the drive I pressed "Stop" on? (Forgotten once it's over.) */
+    fun onStoppedDrive(context: Context): Boolean {
+        val store = DrivingStore(context)
+        if (store.driveStoppedAt == 0L) return false
+        val over = TripRules.stoppedDriveOver(
+            System.currentTimeMillis(),
+            store.driveStoppedAt,
+            store.driveVehicleAt,
+            store.carOffAt,
+            CarLink.connected(context),
+        )
+        if (over) stoppedDriveOver(context, "no vehicle any more")
+        return !over
+    }
+
+    /** "In a vehicle" (or my car connected) on the drive I stopped: not a new trip. */
+    fun ignoredOnStoppedDrive(context: Context, why: String) {
+        val store = DrivingStore(context)
+        store.log("$why — ignored, stopped by me on this drive")
+        store.driveVehicleAt = System.currentTimeMillis()
+        if (why.startsWith("car bluetooth")) store.tripByBluetooth = true
+        // (Also after the phone restarted.)
+        startSampling(context)
+    }
+
+    /** The drive I stopped is over: the next one counts as usual. */
+    private fun stoppedDriveOver(context: Context, why: String) {
+        DrivingStore(context).driveStoppedAt = 0L
+        DrivingStore(context).log("the drive I stopped is over ($why)")
+        stop(context)
+    }
+
+    /** I'm free again by my own choice: "Stop" no longer holds. */
+    fun freeByMe(context: Context) {
+        val store = DrivingStore(context)
+        if (store.driveStoppedAt != 0L) store.driveStoppedAt = 0L
+    }
+
     /** Android said "in a vehicle": check before it counts. */
     fun maybeTrip(context: Context) {
         val store = DrivingStore(context)
@@ -87,6 +143,7 @@ object TripCheck {
     fun tripStarted(context: Context, byBluetooth: Boolean) {
         val store = DrivingStore(context)
         store.pendingTripAt = 0L
+        store.driveStoppedAt = 0L
         store.walkSamples = 0
         store.stillSince = 0L
         store.tripByBluetooth = byBluetooth
@@ -138,6 +195,20 @@ object TripCheck {
                 )
                 TripRules.Pending.WAIT -> Unit
             }
+            return
+        }
+        if (!store.inVehicle && onStoppedDrive(context)) {
+            if (reading.vehicle >= TripRules.SURE) store.driveVehicleAt = now
+            val t = TripRules.duringTrip(
+                reading,
+                now,
+                store.walkSamples,
+                store.stillSince,
+                store.tripByBluetooth,
+            )
+            store.walkSamples = t.walkSamples
+            store.stillSince = t.stillSince
+            if (t.end != null) stoppedDriveOver(context, t.end)
             return
         }
         if (!store.inVehicle) return stop(context)

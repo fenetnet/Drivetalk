@@ -129,7 +129,10 @@ abstract class DrivingDetector {
 
   /// The "who's free now" widget's list (JSON, D-133).
   Future<void> setWidgetFriends(String json);
-  Future<void> stopAvailable();
+
+  /// Not free any more. [drive]: I pressed "end" myself, during a drive or
+  /// not — on a drive it holds until the drive is over (owner, 2026-12-25).
+  Future<void> stopAvailable({bool? drive});
   Future<bool> requestNotificationPermission();
 
   /// The phone's notification settings for DriveTalk (to turn them on/off).
@@ -284,7 +287,8 @@ class AndroidDrivingDetector implements DrivingDetector {
   }
 
   @override
-  Future<void> stopAvailable() => _call('stopAvailable');
+  Future<void> stopAvailable({bool? drive}) =>
+      _call('stopAvailable', {'drive': drive});
 
   @override
   Future<List<(String, String)>> bondedDevices() async {
@@ -458,6 +462,9 @@ class FakeDrivingDetector implements DrivingDetector {
     friendsWidget: friendsWidget,
   );
 
+  /// How many times I pressed "end" during a drive.
+  var stoppedDrives = 0;
+
   /// Like the native watcher: runs while I'm free (tests can stop it).
   var watching = false;
   var background = true;
@@ -570,7 +577,8 @@ class FakeDrivingDetector implements DrivingDetector {
   }
 
   @override
-  Future<void> stopAvailable() async {
+  Future<void> stopAvailable({bool? drive}) async {
+    if (drive == true) stoppedDrives++;
     availableUntil = null;
     endWithTrip = false;
     watching = false;

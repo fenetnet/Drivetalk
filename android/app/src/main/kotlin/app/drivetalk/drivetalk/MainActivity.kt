@@ -293,6 +293,7 @@ class MainActivity : FlutterActivity() {
                     if (store.inVehicle) DrivingService.end(this)
                     store.enabled = false
                     store.inVehicle = false
+                    store.driveStoppedAt = 0L
                     result.success(true)
                 }
                 "configure" -> {
@@ -323,6 +324,7 @@ class MainActivity : FlutterActivity() {
                     } else {
                         // I just said I'm free: an older "stop" is void.
                         StopNow.clear(this)
+                        TripCheck.freeByMe(this)
                         store.availableUntil = (call.argument<Number>("until") ?: 0).toLong()
                         store.endWithTrip = call.argument<Boolean>("endWithTrip") == true
                         store.manualDriving = call.argument<Boolean>("driving") == true
@@ -334,6 +336,8 @@ class MainActivity : FlutterActivity() {
                 "stopAvailable" -> {
                     store.availableUntil = 0L
                     store.endWithTrip = false
+                    // "End" in the app during a drive: until the drive is over.
+                    call.argument<Boolean>("drive")?.let { TripCheck.stoppedByMe(this, onTrip = it) }
                     DrivingService.quietEnd(this)
                     QuickFree.refreshAll(this)
                     result.success(true)
@@ -405,6 +409,7 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "simulate" -> {
+                    if (call.argument<Boolean>("enter") == true) store.driveStoppedAt = 0L
                     DrivingReceiver.onVehicle(this, call.argument<Boolean>("enter") == true)
                     result.success(true)
                 }
