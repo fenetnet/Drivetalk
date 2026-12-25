@@ -8,11 +8,9 @@
 
 ## מה הבעלים עושה, פעם אחת
 1. יוצר מאגר פרטי בשם `drivebond-backup`.
-2. ב-Supabase: **Connect** ← **Session pooler** ← מעתיק את הכתובת, ומחליף את `[YOUR-PASSWORD]` (כולל הסוגריים) בסיסמת מסד הנתונים.
-   - הסיסמה צריכה להיות רק מאותיות באנגלית ומספרים. סימנים כמו `@`, `/` או `%` שוברים את הכתובת.
-   - לא זוכרים אותה, או שיש בה סימנים? **Project Settings** ← **Database** ← **Reset database password**. האפליקציה לא משתמשת בסיסמה הזו, ולכן שום דבר לא נפסק.
+2. ב-Supabase: הגדרות מסד הנתונים ← **Reset database password**, ושומר את הסיסמה. האפליקציה לא משתמשת בה, ולכן שום דבר לא נפסק. את הכתובת של השרת לא צריך לחפש: הגיבוי מוצא אותה לבד (`tool/backup/find_host.sh`).
 3. במאגר הפרטי: **Settings** ← **Secrets and variables** ← **Actions** ← **New repository secret**, פעמיים:
-   - `SUPABASE_DB_URL`: הכתובת מסעיף 2.
+   - `SUPABASE_DB_PASSWORD`: הסיסמה מסעיף 2.
    - `BACKUP_PASSPHRASE`: משפט סיסמה של 24 תווים לפחות. שומרים אותו גם במקום בטוח מחוץ ל-GitHub: בלעדיו אי אפשר לפתוח את הגיבוי.
 4. **Actions** ← **Server backup** ← **Run workflow**. אחרי דקה-שתיים מופיע קובץ תחת Artifacts.
 
@@ -29,6 +27,7 @@
    ```
    SUPABASE_DB_URL=… BACKUP_PASSPHRASE=… tool/backup/restore.sh drivebond-….dump.gpg
    ```
+   `SUPABASE_DB_URL` הוא הכתובת של השרת **החדש**: ב-Supabase **Connect** ← **Session pooler**, עם הסיסמה שלו.
    הסקריפט מסרב לגעת בשרת שכבר יש בו אנשים.
 4. שרת עם כתובת חדשה דורש גם גרסה חדשה של האפליקציה (הכתובת בנויה בתוכה), ואת הסודות של ההתראות (`docs/setup-guide.md`). בנוסף:
    - `private.push_flush_settings` שוחזרה עם הכתובת הישנה. מעדכנים בה את `url` לכתובת החדשה, אחרת התראות לא נשלחות לבד.
