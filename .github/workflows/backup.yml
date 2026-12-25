@@ -1,0 +1,104 @@
+# A nightly copy of the real server's data (owner, 2026-11-08 and
+# 2026-12-24; D-183): encrypted, checked, kept for 30 days as a file of this
+# run (Actions → Server backup → a run → Artifacts).
+#
+# Works only in a PRIVATE repository: files of a public one can be
+# downloaded by anyone who is signed in to GitHub. So it lives in its own
+# small private repository (this file + tool/backup/), where the owner adds
+# two secrets himself (nobody else ever sees them):
+#   SUPABASE_DB_PASSWORD — the database password (Supabase → Database
+#                         settings → Reset database password). The address
+#                         is found by itself (tool/backup/find_host.sh).
+#   BACKUP_PASSPHRASE   — at least 24 characters, kept somewhere safe; the
+#                         file can't be opened without it
+# How to bring the data back: docs/backup.md.
+name: Server backup
+
+on:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Only look for the server's address (no backup is made)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Public: part of the server's address.
+      SUPABASE_REF: isjgrdiiawhyxzvzdkva
+      PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - name: Private repository, secrets in place?
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          # Anything but a clear "private" is red: a copy that wasn't made
+          # must never look like a success.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != "true" ]; then
+            echo "::error::Not a private repository (or GitHub didn't say): no backup was made."
+            exit 1
+          elif [ "$CHECK_ONLY" = "true" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DB_PASSWORD" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            # Red, so GitHub tells the owner by e-mail: no silent "success"
+            # without a copy (that's how it was missed for weeks).
+            echo "::error::Secrets SUPABASE_DB_PASSWORD / BACKUP_PASSPHRASE are missing — there is no backup."
+            exit 1
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.ready.outputs.go == 'yes'
+
+      - name: pg_dump 17 (matches the server)
+        if: steps.ready.outputs.go == 'yes'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Find the server's address
+        id: find
+        if: steps.ready.outputs.go == 'yes'
+        run: |
+          host=$(bash tool/backup/find_host.sh)
+          echo "Found: $host"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+
+      - name: Copy, check and encrypt
+        if: steps.ready.outputs.go == 'yes' && !inputs.check_only
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DB_HOST: ${{ steps.find.outputs.host }}
+        run: |
+          # Any password works: symbols are written the way an address needs.
+          pw=$(python3 -c 'import os, urllib.parse as u; print(u.quote(os.environ["DB_PASSWORD"].strip(), safe=""))')
+          echo "::add-mask::$pw"
+          export SUPABASE_DB_URL="postgresql://postgres.$SUPABASE_REF:$pw@$DB_HOST:5432/postgres?sslmode=require"
+          bash tool/backup/backup.sh
+
+      - uses: actions/upload-artifact@v6
+        if: steps.ready.outputs.go == 'yes' && !inputs.check_only
+        with:
+          name: drivebond-backup-${{ github.run_id }}
+          path: drivebond-*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
